@@ -22,6 +22,7 @@ create table if not exists mtrip_private.dashboard_access_v5 (
  digest bytea not null
 );
 alter table mtrip_private.events_v5 enable row level security;
+alter table mtrip_private.events_v5 add column if not exists is_test boolean not null default false;
 alter table mtrip_private.dashboard_access_v5 enable row level security;
 revoke all on all tables in schema mtrip_private from public,anon,authenticated;
 
@@ -58,8 +59,8 @@ begin
  else n:=(p_event->>'people')::integer; end if;
  -- Limited per browser; public classroom MVP is not fraud-proof.
  if (select count(*) from mtrip_private.events_v5 where browser=b and received_at>now()-interval '1 minute')>=60 then raise exception 'rate limit'; end if;
- insert into mtrip_private.events_v5(id,browser,action,at,regions,exclusions,durations,budget,people,lead)
- values(e,b,a,t,r,x,d,v,n,l) on conflict(id) do nothing;
+ insert into mtrip_private.events_v5(id,browser,action,at,regions,exclusions,durations,budget,people,lead,is_test)
+ values(e,b,a,t,r,x,d,v,n,l,coalesce(p_event->'is_test' = 'true'::jsonb,false)) on conflict(id) do nothing;
  return jsonb_build_object('ok',true);
 end $$;
 revoke all on function mtrip_private.record_v5(jsonb) from public,anon,authenticated;
@@ -69,14 +70,9 @@ language sql security invoker set search_path='' as $$ select mtrip_private.reco
 revoke all on function public.mtrip_record(jsonb) from public,anon,authenticated;
 grant execute on function public.mtrip_record(jsonb) to anon,authenticated;
 
-create or replace function mtrip_private.stats_v5(p_code text) returns jsonb
-language plpgsql security definer set search_path='' as $$
-declare result jsonb;
-begin
- if p_code is null or length(p_code)>128 or not exists(select 1 from mtrip_private.dashboard_access_v5 where id and digest=sha256(convert_to(p_code,'UTF8'))) then
-  raise exception 'invalid dashboard access code' using errcode='42501';
- end if;
- with recent as (select * from mtrip_private.events_v5 where at>=now()-interval '30 days'),
+create or replace function mtrip_private.aggregate_events_v5(p_is_test boolean) returns jsonb
+language sql stable set search_path='' as $$
+ with recent as (select * from mtrip_private.events_v5 where at>=now()-interval '30 days' and is_test=p_is_test),
  latest as (select distinct on (browser) * from recent where action='save_wish' order by browser,at desc,received_at desc,id desc),
  labels(code,label) as (values ('all','不限（亞洲）'),('none','不排除'),('jp','日本'),('kr','韓國'),('vn','越南'),('th','泰國'),('hk','香港'),('mo','澳門'),('sg','新加坡'),('my','馬來西亞'),('ph','菲律賓'),('id','印尼'),('city:1','城市・濟州島'),('city:2','城市・福岡'),('city:3','城市・峴港'),('city:4','城市・釜山'),('city:5','城市・沖繩'),('city:6','城市・北海道'),('city:7','城市・曼谷'),('city:8','城市・香港'),('city:9','城市・吉隆坡'),('city:10','城市・峇里島')),
  regions as (select lab.label,count(*) n from latest cross join lateral unnest(regions) c(code) join labels lab on lab.code=c.code where not c.code=any(latest.exclusions) group by 1),
@@ -92,8 +88,17 @@ begin
  'budget',coalesce((select jsonb_object_agg(label,n) from budgets),'{}'::jsonb),
  'party',coalesce((select jsonb_object_agg(label,n) from parties),'{}'::jsonb),
  'lead',coalesce((select jsonb_object_agg(label,n) from leads),'{}'::jsonb),
- 'duration',coalesce((select jsonb_object_agg(label,n) from duration_groups),'{}'::jsonb))) into result;
- return result;
+ 'duration',coalesce((select jsonb_object_agg(label,n) from duration_groups),'{}'::jsonb)));
+$$;
+revoke all on function mtrip_private.aggregate_events_v5(boolean) from public,anon,authenticated;
+
+create or replace function mtrip_private.stats_v5(p_code text) returns jsonb
+language plpgsql security definer set search_path='' as $$
+begin
+ if p_code is null or length(p_code)>128 or not exists(select 1 from mtrip_private.dashboard_access_v5 where id and digest=sha256(convert_to(p_code,'UTF8'))) then
+  raise exception 'invalid dashboard access code' using errcode='42501';
+ end if;
+ return mtrip_private.aggregate_events_v5(false);
 end $$;
 revoke all on function mtrip_private.stats_v5(text) from public,anon,authenticated;
 grant execute on function mtrip_private.stats_v5(text) to anon,authenticated;
