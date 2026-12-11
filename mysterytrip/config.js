@@ -1,2 +1,2 @@
-// Set a Supabase project URL and public publishable/anon key only. Never use a service_role or secret key here.
-window.MYSTERYTRIP_CONFIG = { url: '', key: '' };
+// Public publishable key only; no privileged credentials.
+window.MYSTERYTRIP_CONFIG = {"url":"https://ncedqwvbrnxvivuwlmzb.supabase.co","key":"sb_publishable_BwSsae54vVp5rkJjW2vs4g_plYfyCDQ"};
