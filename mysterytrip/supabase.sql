@@ -10,6 +10,8 @@ create table if not exists mtrip_private.events (
  budget integer check (budget in (8000,10000,12000,15000,18000,20000,25000,30000)),
  people integer check (people between 1 and 6)
 );
+alter table mtrip_private.events add column if not exists lead integer check (lead between 0 and 30);
+alter table mtrip_private.events add column if not exists duration text check (duration in ('all','3','4','5'));
 create index if not exists mtrip_events_at_idx on mtrip_private.events(at);
 create index if not exists mtrip_events_browser_at_idx on mtrip_private.events(browser,at desc);
 create table if not exists mtrip_private.admins(uid uuid primary key references auth.users(id) on delete cascade);
@@ -26,6 +28,8 @@ declare
  r text := p_event->>'region';
  v integer := (p_event->>'budget')::integer;
  n integer := (p_event->>'people')::integer;
+ l integer := (p_event->>'lead')::integer;
+ d text := p_event->>'duration';
 begin
  if a is null or a not in ('visit','search','save_wish','reveal','interest','decline') or b is null or e is null then
    raise exception 'invalid event';
@@ -33,13 +37,13 @@ begin
  if a in ('search','save_wish') and (r is null or v is null or n is null) then
    raise exception 'missing request conditions';
  end if;
- if a not in ('search','save_wish') then r:=null; v:=null; end if;
+ if a not in ('search','save_wish') then r:=null; v:=null; l:=null; d:=null; end if;
  -- Bound event frequency per pseudonymous browser; client identity is not proof of a unique person.
  if (select count(*) from mtrip_private.events where browser=b and at>now()-interval '1 minute') >= 60 then
    raise exception 'rate limit';
  end if;
- insert into mtrip_private.events(id,browser,action,region,budget,people)
- values(e,b,a,r,v,n) on conflict(id) do nothing;
+ insert into mtrip_private.events(id,browser,action,region,budget,people,lead,duration)
+ values(e,b,a,r,v,n,l,d) on conflict(id) do nothing;
  return jsonb_build_object('ok',true);
 end $$;
 revoke all on function public.mtrip_record(jsonb) from public;
@@ -57,6 +61,8 @@ begin
  regions as (select case region when 'all' then '亞洲不限' when 'jp' then '日本' when 'kr' then '韓國' when 'sea' then '東南亞' when 'hk' then '港澳' end as label,count(*) as n from latest group by 1),
  budgets as (select case when budget<=10000 then '10,000 以下' when budget<=15000 then '10,001–15,000' when budget<=20000 then '15,001–20,000' when budget<=25000 then '20,001–25,000' else '25,001 以上' end as label,count(*) as n from latest group by 1),
  parties as (select people::text||' 人' as label,count(*) as n from latest group by 1),
+ leads as (select case when lead is null then '未記錄' when lead<=7 then '7 天內' when lead<=14 then '8–14 天' else '15–30 天' end as label,count(*) as n from latest group by 1),
+ durations as (select case duration when 'all' then '3–5 天皆可' when '3' then '3 天' when '4' then '4 天' when '5' then '5 天' else '未記錄' end as label,count(*) as n from latest group by 1),
  counts as (select action,count(*) as n from recent group by action)
  select jsonb_build_object(
  'browsers',(select count(distinct browser) from recent),
@@ -66,7 +72,9 @@ begin
  'groups',jsonb_build_object(
  'region',coalesce((select jsonb_object_agg(label,n) from regions),'{}'::jsonb),
  'budget',coalesce((select jsonb_object_agg(label,n) from budgets),'{}'::jsonb),
- 'party',coalesce((select jsonb_object_agg(label,n) from parties),'{}'::jsonb)
+ 'party',coalesce((select jsonb_object_agg(label,n) from parties),'{}'::jsonb),
+ 'lead',coalesce((select jsonb_object_agg(label,n) from leads),'{}'::jsonb),
+ 'duration',coalesce((select jsonb_object_agg(label,n) from durations),'{}'::jsonb)
  )) into result;
  return result;
 end $$;
