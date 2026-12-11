@@ -51,11 +51,11 @@ begin
   v:=(p_event->>'budget')::integer;
   n:=(p_event->>'people')::integer;
   l:=(p_event->>'lead')::integer;
-  if r is null or cardinality(r)=0 or not r <@ array['all','jp','kr','vn','th','hk','mo','sg','my','ph','id'] or ('all'=any(r) and cardinality(r)>1) or
+  if r is null or cardinality(r)=0 or not r <@ array['all','jp','kr','vn','th','hk','mo','sg','my','ph','id','city:1','city:2','city:3','city:4','city:5','city:6','city:7','city:8','city:9','city:10','city:11','city:12','city:13','city:14','city:15','city:16','city:17','city:18','city:19','city:20'] or ('all'=any(r) and cardinality(r)>1) or
      cardinality(x)=0 or not x <@ array['none','jp','kr','vn','th','hk','mo','sg','my','ph','id','city:1','city:2','city:3','city:4','city:5','city:6','city:7','city:8','city:9','city:10','city:11','city:12','city:13','city:14','city:15','city:16','city:17','city:18','city:19','city:20'] or ('none'=any(x) and cardinality(x)>1) or
      (d is not null and (cardinality(d)=0 or not d <@ array['all','3','4','5','6','7'] or ('all'=any(d) and cardinality(d)>1))) or
      v is null or n is null then raise exception 'invalid request conditions'; end if;
-  if not exists(select 1 from unnest(array['jp','kr','vn','th','hk','mo','sg','my','ph','id']) c where ('all'=any(r) or c=any(r)) and not c=any(x)) then raise exception 'all destinations excluded'; end if;
+  if not exists(select 1 from unnest(case when 'all'=any(r) then array['jp','kr','vn','th','hk','mo','sg','my','ph','id'] else r end) c where not c=any(x)) then raise exception 'all destinations excluded'; end if;
  else n:=(p_event->>'people')::integer; end if;
  -- Limited per browser; public classroom MVP is not fraud-proof.
  if (select count(*) from mtrip_private.events_v5 where browser=b and received_at>now()-interval '1 minute')>=60 then raise exception 'rate limit'; end if;

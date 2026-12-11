@@ -188,12 +188,26 @@ function log(action,details={}){state.events.push({action,at:new Date().toISOStr
 function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),3500)}
 const countries=[['jp','日本'],['kr','韓國'],['vn','越南'],['th','泰國'],['hk','香港'],['mo','澳門'],['sg','新加坡'],['my','馬來西亞'],['ph','菲律賓'],['id','印尼']];
 const cities=baseData.map(t=>['city:'+t.id,t.place]);
-const fields=[['budget','每人預算上限',[8000,10000,12000,15000,18000,20000,25000,30000].map(v=>[String(v),money(v)])],['region','可接受的國家／地區（可複選）',[['all','不限（亞洲）'],...countries]],['people','出遊總人數（含自己）',[1,2,3,4,5,6].map(v=>[String(v),v+' 人'])],['duration','旅行天數（可複選）',[['all','不限（3–7 天）'],...[3,4,5,6,7].map(n=>[String(n),n+' 天'])]],['exclude','排除國家／地區及城市（可複選）',[['none','不排除'],...countries,...cities]]];
-const multiKeys=['region','duration','exclude'];
+const destinationOptions=[['all','不限（亞洲）'],...countries,...cities];
+const legacyExclusions=[['none','不排除'],...countries,...cities];
+const fields=[['budget','每人預算上限',[8000,10000,12000,15000,18000,20000,25000,30000].map(v=>[String(v),money(v)])],['region','想去的地方（可複選）',destinationOptions],['people','出遊總人數（含自己）',[1,2,3,4,5,6].map(v=>[String(v),v+' 人'])],['duration','旅行天數（可複選）',[['all','不限（3–7 天）'],...[3,4,5,6,7].map(n=>[String(n),n+' 天'])]]];
+const multiKeys=['region','duration'];
 const asList=v=>Array.isArray(v)?v:[v];
 const selected=(p,k)=>asList(p[k]);
 const excluded=(t,p)=>selected(p,'exclude').includes(t.country)||selected(p,'exclude').includes('city:'+t.id);
-function destinationAllowed(t,p){let r=selected(p,'region');return (r.includes('all')||r.includes(t.country))&&!excluded(t,p)}
+function destinationAllowed(t,p) {
+ const destinations=selected(p,'region');
+ return (destinations.includes('all') || destinations.includes(t.country) || destinations.includes('city:'+t.id)) && !excluded(t,p);
+}
+function editableDestinations(p) {
+ if (!p.exclude.some(code=>code!=='none')) return p.region;
+ const allowedCountries = new Set(countries.map(([code])=>code).filter(code =>
+  (p.region.includes('all') || p.region.includes(code)) && !p.exclude.includes(code) &&
+  !baseData.some(tour=>tour.country===code && excluded(tour,p))
+ ));
+ const selectedCities = baseData.filter(tour=>destinationAllowed(tour,p) && !allowedCountries.has(tour.country));
+ return [...allowedCountries,...selectedCities.map(tour=>'city:'+tour.id)];
+}
 function durationAllowed(t,p){let d=selected(p,'duration');return d.includes('all')||d.includes(String(t.days))}
 
 const departureFormatter = new Intl.DateTimeFormat('zh-TW', {month:'long', day:'numeric', weekday:'short', timeZone:'UTC'});
@@ -224,20 +238,55 @@ function bindDepartureFields(prefix) {
  }
 }
 function formFields(prefix) {
- return prefix === 'box' ? fields.filter(([key]) => !['region','exclude'].includes(key)) : fields;
+ return prefix === 'box' ? fields.filter(([key]) => key !== 'region') : fields;
 }
 const wishesField = '<div class="field wish-field"><label for="box_wishes">旅遊願望（選填）</label>' +
  '<textarea id="box_wishes" maxlength="120" rows="2" aria-describedby="box_wishes_hint" placeholder="例如：想泡溫泉、逛文創、爬山，或找暖和的地方避寒"></textarea>' +
  '<p class="tiny" id="box_wishes_hint">可以寫多個願望。我們會在符合出發日期、預算、人數與天數的盲盒中，優先挑選最貼近的行程。</p></div>';
-function renderFields(prefix,p){$(prefix+'Fields').innerHTML=departureFields(prefix,p)+formFields(prefix).map(([k,l,opts])=>multiKeys.includes(k)?`<fieldset class="field multi-field" id="${prefix}_${k}"><legend>${l}</legend>${k==='exclude'?'<p class="tiny">排除優先：可同時排除整個國家或個別城市。</p>':k==='region'?'<p class="tiny">選擇所有可接受的地方。</p>':''}<div class="chips">${opts.map(([v,t])=>`<label class="chip ${v.startsWith('city:')?'city-chip':''}"><input type="checkbox" value="${v}" ${selected(p,k).includes(v)?'checked':''}><span>${v.startsWith('city:')?'城市・':''}${t}</span></label>`).join('')}</div></fieldset>`:`<div class="field"><label for="${prefix}_${k}">${l}</label><select id="${prefix}_${k}">${opts.map(([v,t])=>`<option value="${v}" ${p[k]===v?'selected':''}>${t}</option>`).join('')}</select></div>`).join('')+(prefix==='box'?wishesField:'');if(prefix==='box')$('box_wishes').value=p.wishes;bindDepartureFields(prefix);for(let [k] of formFields(prefix).filter(([key])=>multiKeys.includes(key))){let sentinel=k==='exclude'?'none':'all',items=[...$(prefix+'_'+k).querySelectorAll('input')];items.forEach(x=>x.onchange=()=>{if(x.checked){if(x.value===sentinel)items.forEach(y=>{if(y!==x)y.checked=false});else items.find(y=>y.value===sentinel).checked=false}if(!items.some(y=>y.checked))items.find(y=>y.value===sentinel).checked=true})}}
 
+function renderChoices(prefix,key,label,options,p) {
+ const choice = ([value,name]) => {
+  const city = value.startsWith('city:');
+  return '<label class="chip'+(city?' city-chip':'')+'"><input type="checkbox" value="'+value+'" '+
+   (selected(p,key).includes(value)?'checked':'')+'><span>'+name+'</span></label>';
+ };
+ const chips = values => '<div class="chips">'+values.map(choice).join('')+'</div>';
+ const content = key === 'region'
+  ? '<p class="tiny">選一個或多個想去的國家、地區或城市。</p>'+
+    chips(options.filter(([value])=>!value.startsWith('city:')))+
+    '<p class="tiny" style="margin-top:8px">城市</p>'+chips(options.filter(([value])=>value.startsWith('city:')))
+  : chips(options);
+ return '<fieldset class="field multi-field" id="'+prefix+'_'+key+'"><legend>'+label+'</legend>'+content+'</fieldset>';
+}
+function renderFields(prefix,p) {
+ const controls = formFields(prefix);
+ $(prefix+'Fields').innerHTML=departureFields(prefix,p)+controls.map(([key,label,options]) => {
+  if (multiKeys.includes(key)) return renderChoices(prefix,key,label,options,p);
+  const id=prefix+'_'+key;
+  const choices=options.map(([value,name])=>'<option value="'+value+'" '+(p[key]===value?'selected':'')+'>'+name+'</option>');
+  return '<div class="field"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+choices.join('')+'</select></div>';
+ }).join('')+(prefix==='box'?wishesField:'');
+ if (prefix==='box') $('box_wishes').value=p.wishes;
+ bindDepartureFields(prefix);
+ for (const [key] of controls.filter(([name])=>multiKeys.includes(name))) {
+  const items=[...$(prefix+'_'+key).querySelectorAll('input')];
+  const any=items.find(item=>item.value==='all');
+  for (const item of items) item.onchange=()=>{
+   if (item.checked && item===any) items.forEach(other=>{if(other!==any) other.checked=false});
+   else if (item.checked) any.checked=false;
+   if (!items.some(other=>other.checked)) any.checked=true;
+  };
+ }
+}
 function read(prefix) {
  const preferences = Object.fromEntries([...formFields(prefix).map(([key]) => key),'start','end'].map(key => {
   const input = $(prefix + '_' + key);
   const value = multiKeys.includes(key) ? [...input.querySelectorAll('input:checked')].map(option => option.value) : input.value;
   return [key, value];
  }));
- return prefix === 'box' ? boxPrefs({...preferences,wishes:$('box_wishes').value}) : preferences;
+ if (prefix === 'box') return boxPrefs({...preferences,wishes:$('box_wishes').value});
+ const {start,end,...filters}=preferences;
+ return {...filters,exclude:defaults.exclude,start,end};
 }
 function valid(p, drop=false){
  if(!p.start || p.start<dateStr(0) || (p.end && p.end<p.start)){
@@ -246,7 +295,7 @@ function valid(p, drop=false){
  if(drop && p.start>dateStr(30)){
   toast('盲盒目前只媒合 30 天內出發的行程');return false;
  }
- if(!countries.some(([c])=>(p.region.includes('all')||p.region.includes(c))&&!p.exclude.includes(c))){toast('接受的國家／地區已全部排除，請調整條件');return false}return true}
+ if(!p.region.length){toast('請選想去的地方，或選擇不限');return false}return true}
 const inv=t=>state.inventory[t.id], openSeats=(t,drop)=>drop?inv(t).seats:t.seats-inv(t).seats;
 const price=(t,p,drop)=>(drop?inv(t).price:t.price)+(+p.people%2?t.solo/+p.people:0);
 // Use integer total first; odd-person occupancy assumes one single room.
@@ -325,7 +374,7 @@ function showDetail(t,blind){let p={...(blind?state.prefs:searchPrefs)};if(blind
 function closeDialog(){$('dialog').classList.add('hidden');document.body.style.overflow='';dialogContext=null;if(lastFocus?.isConnected)lastFocus.focus()}
 function trackMatches(p){return baseData.filter(t=>matches(t,p,false))}
 function trackSignature(t,p){return [t.id,dateStr(t.offset),pp(t,p,false),openSeats(t,false)].join(':')}
-function trackLabel(p,k){return fields.find(x=>x[0]===k)[2].filter(x=>selected(p,k).includes(x[0])).map(x=>x[1]).join('、')}
+function trackLabel(p,k){const options=k==='exclude'?legacyExclusions:fields.find(field=>field[0]===k)[2];return options.filter(([value])=>selected(p,k).includes(value)).map(([,label])=>label).join('、')}
 function trackSnapshot(p){return trackMatches(p).map(t=>trackSignature(t,p))}
 function updateTrackNotice() {
  const count = state.tracks.filter(tr => tr.fresh?.length).length;
@@ -347,7 +396,7 @@ function checkTracks(){
  updateTrackNotice();
  save();
 }
-function renderTracks(){let box=$('trackedSearches');box.innerHTML=state.tracks.length?state.tracks.map((tr,i)=>`<div class="tracked"><div class="tracktop"><b>追蹤條件 ${i+1}</b><span class="pill">${tr.expired?'出發日期已過':tr.fresh.length?'有新商品或報價變動':'目前 '+tr.last.length+' 個符合'}</span></div><p>${trackLabel(tr.p,'region')}・${trackLabel(tr.p,'duration')}・${tr.p.people} 人</p><p>每人 ${money(+tr.p.budget)} 以下｜排除：${trackLabel(tr.p,'exclude')}</p><p>出發日 ${tr.p.start}${tr.p.end ? " 至 "+tr.p.end : " 起"}</p><p class="tiny">最後檢查：${tr.checked||'尚未檢查'}</p><div class="trackbuttons"><button class="secondary" data-load-track="${i}">查看符合商品／修改條件</button><button class="secondary" data-remove-track="${i}">取消追蹤</button></div></div>`).join(''):'<div class="empty">尚未建立追蹤。可先到即期團搜尋設定預算及出發日期，再儲存條件。</div>';box.querySelectorAll('[data-load-track]').forEach(b=>b.onclick=()=>{let tr=state.tracks[+b.dataset.loadTrack];searchPrefs={...tr.p,start:tr.p.start<dateStr(0)?dateStr(0):tr.p.start};if(searchPrefs.end&&searchPrefs.end<searchPrefs.start)searchPrefs.end='';tr.fresh=[];updateTrackNotice();editingTrack=+b.dataset.loadTrack;$('trackSearch').textContent='更新這組追蹤條件';renderFields('search',searchPrefs);switchTab('search');});box.querySelectorAll('[data-remove-track]').forEach(b=>b.onclick=()=>{state.tracks.splice(+b.dataset.removeTrack,1);editingTrack=null;updateTrackNotice();save();renderTracks()})}
+function renderTracks(){let box=$('trackedSearches');box.innerHTML=state.tracks.length?state.tracks.map((tr,i)=>`<div class="tracked"><div class="tracktop"><b>追蹤條件 ${i+1}</b><span class="pill">${tr.expired?'出發日期已過':tr.fresh.length?'有新商品或報價變動':'目前 '+tr.last.length+' 個符合'}</span></div><p>${trackLabel(tr.p,'region')}・${trackLabel(tr.p,'duration')}・${tr.p.people} 人</p><p>每人 ${money(+tr.p.budget)} 以下${tr.p.exclude.some(code=>code!=='none')?'｜原排除條件：'+trackLabel(tr.p,'exclude'):''}</p><p>出發日 ${tr.p.start}${tr.p.end ? " 至 "+tr.p.end : " 起"}</p><p class="tiny">最後檢查：${tr.checked||'尚未檢查'}</p><div class="trackbuttons"><button class="secondary" data-load-track="${i}">查看符合商品／修改條件</button><button class="secondary" data-remove-track="${i}">取消追蹤</button></div></div>`).join(''):'<div class="empty">尚未建立追蹤。可先到即期團搜尋設定預算及出發日期，再儲存條件。</div>';box.querySelectorAll('[data-load-track]').forEach(b=>b.onclick=()=>{let tr=state.tracks[+b.dataset.loadTrack];searchPrefs={...tr.p,start:tr.p.start<dateStr(0)?dateStr(0):tr.p.start};if(searchPrefs.end&&searchPrefs.end<searchPrefs.start)searchPrefs.end='';tr.fresh=[];updateTrackNotice();editingTrack=+b.dataset.loadTrack;$('trackSearch').textContent='更新這組追蹤條件';renderFields('search',{...searchPrefs,region:editableDestinations(searchPrefs)});switchTab('search');});box.querySelectorAll('[data-remove-track]').forEach(b=>b.onclick=()=>{state.tracks.splice(+b.dataset.removeTrack,1);editingTrack=null;updateTrackNotice();save();renderTracks()})}
 function renderFavorites(){let box=$('favorites');let list=state.favorites.map(byId).filter(Boolean);box.innerHTML=list.length?list.map(t=>`<div class="tracked"><b>${tourTitle(t)}</b><p>${dateStr(t.offset)} 出發・公開團費 ${money(t.price)}／人（雙人房基準）</p><p class="tiny">${openSeats(t,false)>0?'尚有公開席次（模擬）':'目前公開席次已滿'}</p><div class="trackbuttons"><button class="secondary" data-fav-view="${t.id}">查看行程</button><button class="secondary" data-fav-remove="${t.id}">取消收藏</button></div></div>`).join(''):'<div class="empty">尚無收藏行程。</div>';box.querySelectorAll('[data-fav-view]').forEach(b=>b.onclick=()=>showDetail(byId(+b.dataset.favView),false));box.querySelectorAll('[data-fav-remove]').forEach(b=>b.onclick=()=>{state.favorites=state.favorites.filter(x=>x!==+b.dataset.favRemove);save();renderFavorites()})}
 let editingTrack=null;
 function renderProfile(){checkTracks();renderTracks();renderFavorites();$('history').innerHTML=state.history.length?state.history.map(h=>`<div class="history"><span class="pill">${h.type} · 意願登記</span><b>${h.place}</b><p>${money(h.total)} / ${h.n} 人 · ${h.at}</p><p>未建立真實訂單</p></div>`).join(''):'<div class="empty">目前沒有意願登記紀錄。</div>'}
@@ -358,7 +407,7 @@ const uid=()=>window.crypto&&crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxx
 const ak='mtrip-analytics-v1'+storageSuffix, config=window.MYSTERYTRIP_CONFIG||{}, cloud=!!(config.url&&config.key);
 let analytics=safeGet(ak,{id:uid(),consent:null,events:[],imports:[],sent:[]}), syncRunning=false, cloudMessage=cloud?'等待同步':'尚未連接雲端；僅本機及手動匯入', adminToken='', adminRequest=0;
 const actions=['visit','search','save_wish','reveal','interest','decline'];
-const regionNames=Object.fromEntries([['all','不限（亞洲）'],...countries]);const exclusionNames=Object.fromEntries([['none','不排除'],...countries,...cities.map(([k,v])=>[k,'城市・'+v])]);const durationNames=Object.fromEntries([['all','不限（3–7 天）'],...[3,4,5,6,7].map(n=>[String(n),n+' 天'])]);
+const regionNames=Object.fromEntries(destinationOptions.map(([k,v])=>[k,k.startsWith('city:')?'城市・'+v:v]));const exclusionNames=Object.fromEntries([['none','不排除'],...countries,...cities.map(([k,v])=>[k,'城市・'+v])]);const durationNames=Object.fromEntries([['all','不限（3–7 天）'],...[3,4,5,6,7].map(n=>[String(n),n+' 天'])]);
 function band(n){return n<=10000?'10,000 以下':n<=15000?'10,001–15,000':n<=20000?'15,001–20,000':n<=25000?'20,001–25,000':'25,001 以上'}
 function saveAnalytics(){safeSet(ak,analytics)}
 function recordAnalytics(action,d={}){
