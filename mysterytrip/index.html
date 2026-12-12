@@ -17,6 +17,7 @@
 .wish-field{grid-column:1/-1}
 .wish-field textarea{display:block;width:100%;min-height:80px;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:11px;background:#f9faf7;color:var(--ink);font:inherit;font-size:16px}
 .wish-field textarea:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
+.wish-shortcuts .secondary,#confirmAvoidPlace{width:auto;margin:4px 4px 0 0;padding:6px 10px}
 </style></head><body>
 <main class="shell"><header class="top"><div class="brand"><span class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M3 11l18-8-8 18-2-8-8-2zM11 13l4-4"/></svg></span>MysteryTrip<span style="color:#b18c49">.</span></div><span class="demo">DEMO / 課堂原型</span></header><div id="consentBanner" class="analytics-card hidden"><p><strong>匿名課堂測試</strong>：若同意，網站將記錄匿名瀏覽器識別碼、搜尋、旅遊需求、開箱與報名意願，僅供團隊統計；已提供的研究紀錄不會因撤回同意自動刪除。無須提供姓名、電話或電郵；你可拒絕並正常操作。若雲端統計已啟用，經同意的操作會上傳至團隊的資料庫；未接通雲端前，資料僅存本機，匯出後才由你自行交給研究團隊。</p><div class="btnrow"><button class="primary" id="consentYes">同意並開始</button><button class="secondary" id="consentNo">不同意</button></div></div>
 <div id="qaNotice" class="section hidden"><p class="notice" role="status">驗收模式。操作紀錄不納入正式統計。</p></div>
@@ -264,7 +265,11 @@ function formFields(prefix) {
 const wishesField = '<div class="field wish-field"><label for="box_wishes">旅遊願望（選填）</label>' +
  '<textarea id="box_wishes" maxlength="120" rows="2" aria-describedby="box_wishes_hint" placeholder="例如：想泡溫泉、逛文創、爬山，或找暖和的地方避寒"></textarea>' +
  '<p class="tiny" id="box_wishes_hint">可以寫多個願望，用逗號或頓號分開。也可以寫「不想去越南」或「不想購物」。</p>' +
- '<p class="notice hidden" id="wishPreview" role="status"></p></div>';
+ '<div class="chips wish-shortcuts" aria-label="旅遊願望快捷選項">' +
+ ['古著','有下雪','火鍋','泡溫泉'].map(wish=>'<button type="button" class="secondary" data-wish-example="'+wish+'">＋ '+wish+'</button>').join('') +
+ '<button type="button" class="secondary" id="addAvoidPlace">避開某個地方</button></div>' +
+ '<p class="notice hidden" id="wishPreview" role="status"></p>' +
+ '<button type="button" class="secondary hidden" id="confirmAvoidPlace"></button></div>';
 
 function renderChoices(prefix,key,label,options,p) {
  const choice = ([value,name]) => {
@@ -292,6 +297,10 @@ function renderFields(prefix,p) {
   const wishes=$('box_wishes');
   wishes.value=p.wishes;
   wishes.oninput=()=>previewWish(wishes.value);
+  for (const example of $('boxFields').querySelectorAll('[data-wish-example]')) {
+   example.onclick=()=>appendWish(example.dataset.wishExample);
+  }
+  $('addAvoidPlace').onclick=()=>appendWish('不想去');
   previewWish(wishes.value);
  }
  bindDepartureFields(prefix);
@@ -373,41 +382,108 @@ const wishThemes = [
  {id:'snow',label:'冬季雪景機會', words:/看雪|賞雪|赏雪|雪景|下雪|雪地|有雪/, tours:[6], line:'雪人是否到班，要看天氣主管批准。'},
 ];
 
-const countryWishAliases = {
- jp:'日本|Japan', kr:'韓國|韩国|南韓|南韩|South Korea', vn:'越南(?!菜|料理|美食|餐)|Vietnam',
- th:'泰國|泰国|Thailand', hk:'香港|Hong Kong', mo:'澳門|澳门|Macau',
- sg:'新加坡|Singapore', my:'馬來西亞|马来西亚|Malaysia', ph:'菲律賓|菲律宾|Philippines',
- id:'印尼|印度尼西亞|印度尼西亚|Indonesia',
+
+const isoRegions = `AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ
+BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR
+CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR
+GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU
+ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ
+LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ
+MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF
+PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI
+SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR
+TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW`.split(/\s+/);
+const extraRegionAliases = {
+ GB:['英國','英国','UK','U.K.','Great Britain'], US:['美國','美国','USA','U.S.A.','U.S.','America'],
+ KR:['韓國','韩国','南韓','南韩','South Korea','Republic of Korea'], KP:['北韓','北韩','North Korea'],
+ VN:['越南','Vietnam','Viet Nam'], MM:['緬甸','缅甸','Burma'],
+ CZ:['捷克共和國','Czech Republic'], TR:['Turkey','Türkiye'], AE:['阿聯酋','阿联酋','UAE'],
+ MO:['澳門','澳门','Macau','Macao'], CI:['象牙海岸','Ivory Coast'],
+ CD:['剛果民主共和國','Democratic Republic of the Congo','DR Congo'],
+ CG:['剛果共和國','Republic of the Congo'], SZ:['史瓦帝尼','斯威士蘭','Swaziland'],
 };
-const destinationWishes = [
- ...countries.map(([country,label])=>({label,words:new RegExp(countryWishAliases[country]),country})),
- ...baseData.map(tour=>({label:tour.place,words:new RegExp(tour.place.split('・').join('|')),tours:[tour.id],destination:true})),
-];
+const regionNameLocales = ['zh-Hant-TW','zh-Hans','en'].map(locale=>new Intl.DisplayNames([locale],{type:'region',fallback:'none'}));
+const destinationAliases = new Map();
+const destinationAliasKey = value=>value.normalize('NFKC').trim().toLowerCase();
+function destinationAlias(alias,entry) {
+ if (alias && !destinationAliases.has(destinationAliasKey(alias))) destinationAliases.set(destinationAliasKey(alias),entry);
+}
+for (const code of isoRegions) {
+ const country=code.toLowerCase();
+ const names=regionNameLocales.map(names=>names.of(code));
+ const label=countries.find(([id])=>id===country)?.[1]||names[0]||code;
+ const entry={label,country};
+ for (const alias of [label,...names,...(extraRegionAliases[code]||[])]) destinationAlias(alias,entry);
+}
+for (const tour of baseData) {
+ const entry={label:tour.place,tours:[tour.id],destination:true};
+ for (const alias of [tour.place,...tour.place.split('・')]) destinationAlias(alias,entry);
+}
+const locationPattern = new RegExp(
+ '(?<![A-Za-z])(?:'+[...destinationAliases.keys()].sort((a,b)=>b.length-a.length)
+   .map(alias=>alias.replace(/[.*+?^$${()|[\]\\]/g,'\\$&')).join('|')+')(?![A-Za-z]|菜|料理|美食|餐廳|餐厅)',
+ 'giu'
+);
+const avoidPrefix=/(?:不想|不要|不去|不喜歡|不喜欢|避免|避開|避开|排除|不考慮|不考虑|不希望)(?:安排|飛|飞|到|前往|去|有|看|逛|吃|做|再|玩|太|要|\s)*$|(?:\bavoid|\bskip|\bexclude|\bdon't want to go to)\s*$/i;
+const avoidSuffix=/^(?:都|也|一律)?(?:不想去|不要去|不要|不去|想避開)(?:了|喔|啦|吧)?$/;
+const locationListSeparator=/^(?:[、,，]+|以及)$/;
+const locationJoin=/^[\s、]*(?:(?:和|與|与|跟|或是|或者|或|及|還有|及其|以及|and|or)\s*)?$/i;
+function listEndsInAvoidance(parts,index) {
+ for (let i=index+2;i<parts.length && locationListSeparator.test(parts[i-1]);i+=2) {
+  const tail=parts[i].trim();
+  if (destinationAliases.has(destinationAliasKey(tail))) continue;
+  const places=[...tail.matchAll(locationPattern)];
+  const last=places.at(-1);
+  return Boolean(last && places[0].index===0 &&
+   places.slice(1).every((place,j)=>locationJoin.test(tail.slice(places[j].index+places[j][0].length,place.index))) &&
+   avoidSuffix.test(tail.slice(last.index+last[0].length).trim()));
+ }
+ return false;
+}
 function parseWishes(wishes) {
  const wanted=new Set(), avoided=new Set(), unknown=[];
- const clauses=wishes.normalize('NFKC').split(/[、，,。；;！？!?\n]+|而且|以及|再加上|還想|也想|不過|可是|但/);
- for (const clause of clauses) {
-  let leftover=clause.trim();
-  if (!leftover) continue;
+ const parts=wishes.normalize('NFKC').split(/([、，,。；;！？!?\n]+|而且|以及|再加上|還想|也想|不過|可是|但)/);
+ let continuingLocations = false;
+ for (let i=0;i<parts.length;i+=2) {
+  const clause=parts[i].trim();
+  if (!clause) continue;
+  const canInherit=continuingLocations && locationListSeparator.test(parts[i-1]||'');
+  continuingLocations=false;
   const hits=[];
-  for (const theme of [...wishThemes,...destinationWishes]) {
+  for (const theme of wishThemes) {
    const pattern=new RegExp(theme.words.source,'gi');
    for (const match of clause.matchAll(pattern)) hits.push({theme,match});
   }
+  const locations=[...clause.matchAll(locationPattern)];
+  const suffixNegation=locations.length && avoidSuffix.test(clause.slice(locations.at(-1).index+locations.at(-1)[0].length).trim()) &&
+   locations.every((match,index)=>index===0?locationJoin.test(clause.slice(0,match.index)):
+    locationJoin.test(clause.slice(locations[index-1].index+locations[index-1][0].length,match.index)));
+  const startsSuffixList=destinationAliases.has(destinationAliasKey(clause)) && listEndsInAvoidance(parts,i);
+  let lastExcludedLocationEnd=-1;
+  for (const match of locations) {
+   const isAvoided=avoidPrefix.test(clause.slice(0,match.index)) || suffixNegation || startsSuffixList ||
+    (canInherit && match.index===0) ||
+    (lastExcludedLocationEnd>=0 && locationJoin.test(clause.slice(lastExcludedLocationEnd,match.index)));
+   if (!isAvoided) continue;
+   hits.push({theme:destinationAliases.get(destinationAliasKey(match[0])),match,location:true});
+   lastExcludedLocationEnd=match.index+match[0].length;
+  }
   hits.sort((a,b)=>b.match[0].length-a.match[0].length);
   const spans=[];
-  for (const {theme,match} of hits) {
-   const start=match.index, end=start+match[0].length;
+  for (const {theme,match,location} of hits) {
+   const start=match.index,end=start+match[0].length;
    if (spans.some(span=>start<span.end && end>span.start)) continue;
    const warmth=theme.label==='暖和避寒' && /^(?:不想|不要|怕)/.test(match[0]);
-   const negated=/(?:不想|不要|不去|不喜歡|不喜欢|避免|避開|避开|排除|不考慮|不考虑|不希望)(?:安排|飛|飞|到|前往|去|有|看|逛|吃|做|再|玩|太|要|\s)*$/.test(clause.slice(0,start));
-   if ((theme.country || theme.destination) && !negated) continue;
+   const negated=location || (avoidPrefix.test(clause.slice(0,start)) && !warmth);
    spans.push({start,end});
-   (negated&&!warmth?avoided:wanted).add(theme);
+   (negated?avoided:wanted).add(theme);
   }
+  let leftover=clause;
   for (const {start,end} of spans.sort((a,b)=>b.start-a.start)) leftover=leftover.slice(0,start)+leftover.slice(end);
-  const remaining=leftover.replace(/我(?:們|们)?|非常|最好|很|想要|希望|不想|不要|不喜歡|不喜欢|不希望|避免|避開|避开|排除|不考慮|不考虑|不去|前往|安排|飛|飞|到|想|喜歡|喜欢|可以|要|能夠|能|會|也|去|逛|看|吃|泡|玩|有|做|找|的地方|的|和|跟|與|与|及|又|再|跟團|旅遊|旅行|一點|一下|一下子|之類|喔|啦|哦|吧/g,'').trim();
-  if (!spans.length || remaining.replace(/[\s\p{P}\p{S}]/gu,'')) unknown.push(clause.trim());
+  const remaining=leftover.replace(/\b(?:avoid|skip|exclude|don't want to go to|and|or)\b/gi,'')
+   .replace(/我(?:們|们)?|非常|最好|很|想要|希望|不想|不要|不喜歡|不喜欢|不希望|避免|避開|避开|排除|不考慮|不考虑|不去|前往|安排|飛|飞|到|想|喜歡|喜欢|可以|要|能夠|能|會|也|去|逛|看|吃|泡|玩|有|做|找|的地方|的|和|跟|與|与|或者|或是|或|及|又|再|都|一律|跟團|旅遊|旅行|一點|一下|一下子|之類|喔|啦|哦|吧/g,'').trim();
+  if (!spans.length || remaining.replace(/[\s\p{P}\p{S}]/gu,'')) unknown.push(clause);
+  else if (lastExcludedLocationEnd>=0 && (suffixNegation || locationJoin.test(clause.slice(lastExcludedLocationEnd)))) continuingLocations=true;
  }
  return {wanted:[...wanted].filter(theme=>!avoided.has(theme)),avoided:[...avoided],unknown};
 }
@@ -422,14 +498,42 @@ function assessWishes(tour, wishes) {
  const excluded=matchedThemes(tour,wishes.avoided).length>0;
  return {matched,excluded,exact:!excluded && !wishes.unknown.length && matched.length===wishes.wanted.length};
 }
+function appendWish(text) {
+ const input=$('box_wishes');
+ const pending=input.value.trim();
+ const existing=text==='不想去' ? pending : pending.replace(/(?:^|[、，,])不想去$/,'');
+ const inertPrefix=existing.endsWith('不想去');
+ const alreadyThere=existing.split(/[、，,]/).some(wish=>wish.trim()===text);
+ const next=inertPrefix && text==='不想去' || alreadyThere ? existing : [existing,text].filter(Boolean).join('、');
+ if (next.length<=input.maxLength) input.value=next;
+ input.focus();
+ previewWish(input.value);
+}
 function previewWish(value) {
  const el=$('wishPreview');
+ const confirm=$('confirmAvoidPlace');
  const {wanted,avoided,unknown}=parseWishes(value);
  const labels=wanted.map(theme=>theme.label).join('、');
  const skip=avoided.map(theme=>theme.label).join('、');
- const understood=[labels?'收到 '+labels+'。':'',skip?'避開 '+skip+'。':''].join(' ');
- el.textContent=[understood,wanted[0]?.line||'',unknown.length?'這段我還沒有讀懂：「'+unknown.join('、')+'」。可以換成具體活動，例如逛古著、泡溫泉。':''].filter(Boolean).join(' ');
+ const outsideCatalog=avoided.filter(theme=>theme.country&&!baseData.some(tour=>tour.country===theme.country)).map(theme=>theme.label);
+ const barePlace=destinationAliases.get(destinationAliasKey(value));
+ const understood=[labels?'想體驗：'+labels+'。':'',skip?'已避開：'+skip+'。':''].filter(Boolean).join(' ');
+ const pendingPlace=value.trim().endsWith('不想去');
+ const clarification=pendingPlace?'想避開哪裡？接著輸入國家或城市。':barePlace?'「'+barePlace.label+'」是你想避開的地方嗎？':
+  unknown.length?'需要再確認：「'+unknown.join('、')+'」。描述想做的活動，或加上「不想去」指定要避開的地方。':'';
+ const catalogNote=outsideCatalog.length?'目前的示範行程沒有 '+outsideCatalog.join('、')+'。':'';
+ el.textContent=[understood,wanted[0]?.line||'',catalogNote,clarification].filter(Boolean).join(' ');
  el.classList.toggle('hidden',!value.trim());
+ confirm.classList.toggle('hidden',!barePlace);
+ if (barePlace) {
+  confirm.textContent='是，避開'+barePlace.label;
+  confirm.onclick=()=>{
+   const input=$('box_wishes');
+   input.value='不想去'+barePlace.label;
+   input.focus();
+   previewWish(input.value);
+  };
+ }
 }
 function newOffer() {
  if (!state.sub || state.used >= 3) return;
