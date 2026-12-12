@@ -29,7 +29,7 @@
 <section class="section hidden" id="agency"><div class="head"><div><div class="step-label">04 / PARTNER STUDIO</div><h2>旅行社合作後台</h2><p>需求驅動的反向報價與指定席次釋出。</p></div><span class="status">模擬</span></div><div id="agencyStats" class="stats"></div><div class="panel"><h3 style="margin:0">匿名需求池</h3><p class="tiny">下列數字來自同意統計的實際操作。未連接雲端時，統計本機與匯入的測試紀錄，不會假裝跨裝置同步。</p><div id="pool"></div><div class="analytics-actions"><button class="secondary" id="refreshAnalytics">重新整理統計</button><label class="tiny" for="importAnalytics">匯入其他測試者的匿名 JSON（可一次選多檔）</label><input id="importAnalytics" type="file" accept=".json,application/json" multiple><button class="secondary" id="clearImports">清除本機匯入紀錄</button></div><p id="dataSource" class="tiny" role="status"></p><div id="cloudAdmin" class="hidden"><p class="tiny">雲端管理員：登入後查看跨裝置匿名統計。</p><div class="b2bform"><input id="adminPassword" type="password" placeholder="輸入旅行社後台存取碼" autocomplete="off" spellcheck="false"><button id="adminLogin" class="secondary">登入雲端後台</button><button id="adminLogout" class="secondary">登出</button></div></div></div><div class="panel"><h3 style="margin:0 0 6px">釋出盲盒專屬優惠</h3><p class="tiny">由旅行社指定已成團商品、額外優惠價與可售席次。示範報價須較公開即期價低至少 10%，且仍在最後報名期限內。</p><div class="b2bform"><label>已成團商品<select id="agencyTrip"></select></label><div id="agencyInfo" class="notice"></div><label>盲盒專屬席次<input id="agencySeats" type="number" min="0" step="1"></label><label>專屬團費／人（雙人房基準）<input id="agencyPrice" type="number" min="1" step="100"></label><button class="primary" id="publish">更新報價並釋出席次</button><p id="agencyError" class="warning" role="status"></p></div></div><div class="panel"><h3 style="margin-top:0">目前盲盒庫存</h3><div id="inventory"></div></div><p class="privacy">需求統計與模擬庫存是分開的。報價仍僅修改本機模擬庫存；沒有真實旅行社連線、訂位或付款。</p></section>
 </main><nav class="nav" aria-label="主要導覽"><button class="active" data-tab="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg>即期團</button><button data-tab="box"><svg viewBox="0 0 24 24"><path d="M3 9h18v12H3zM2 5h20v4H2zM12 5v16M12 5C5-3 4 7 12 5c8 2 7-8 0 0"/></svg>限量盲盒</button><button data-tab="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>我的旅行<span id="trackNotice" class="track-notice hidden"></span></button><button data-tab="agency"><svg viewBox="0 0 24 24"><path d="M3 21V8h18v13M8 8V3h8v5M8 12v2m4-2v2m4-2v2m-4 3v4"/></svg>旅行社端</button></nav>
 <div class="dialog hidden" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle"><div class="sheet"><div class="handle"></div><div class="sheethead"><h2 id="dialogTitle">行程資訊</h2><button class="close" id="close" aria-label="關閉">×</button></div><div id="dialogBody"></div></div></div><div class="toast hidden" id="toast" role="status"></div>
-<script src="config.js"></script><script>const baseData=[{id:1,place:'濟州島',en:'JEJU, KOREA',country:'kr',agency:'示範旅行社 A',days:5,offset:6,price:11900,old:15900,seats:6,style:'自然・海島・美食',clue:'火山島的海岸、橘子園，以及溫暖的韓式料理。',hotel:'當地三星級或同等級',route:'城山日出峰步道／海岸景觀／傳統市場',theme:'island'},{id:2,place:'福岡',en:'FUKUOKA, JAPAN',country:'jp',agency:'示範旅行社 B',days:4,offset:10,price:14900,old:18900,seats:4,style:'城市・文化・美食',clue:'拉麵、古老神社與繁華的河畔夜色。',hotel:'當地三星級或同等級',route:'太宰府／博多市區／柳川',theme:'city'},{id:3,place:'峴港',en:'DA NANG, VIETNAM',country:'vn',agency:'示範旅行社 C',days:5,offset:5,price:13900,old:17900,seats:3,style:'海島・文化・度假',clue:'海風吹拂金色沙灘，夜晚有古城的燈籠。',hotel:'當地四星級或同等級',route:'美溪沙灘／會安古城／山茶半島',theme:'island'},{id:4,place:'釜山',en:'BUSAN, KOREA',country:'kr',agency:'示範旅行社 D',days:5,offset:19,price:12900,old:17900,seats:8,style:'城市・美食・海岸',clue:'彩色山城、海邊列車和新鮮的海鮮。',hotel:'當地三星級或同等級',route:'甘川文化村・文創小店／海雲臺／札嘎其市場',theme:'coast'},{id:5,place:'沖繩',en:'OKINAWA, JAPAN',country:'jp',agency:'示範旅行社 A',days:4,offset:7,price:16900,old:21900,seats:2,style:'海島・自然・購物',clue:'湛藍海水、琉球文化和充滿陽光的街道。',hotel:'當地三星級或同等級',route:'國際通／美麗海水族館／海岸景點',theme:'island'},{id:6,place:'北海道',en:'HOKKAIDO, JAPAN',country:'jp',agency:'示範旅行社 E',days:5,offset:9,price:19900,old:24900,seats:5,style:'自然・溫泉・美食',clue:'白色雪景、溫泉，以及令人難忘的海鮮料理。',hotel:'當地三星級或同等級',route:'札幌／小樽玻璃工藝／溫泉體驗',theme:'snow'},{id:7,place:'曼谷',en:'BANGKOK, THAILAND',country:'th',agency:'示範旅行社 C',days:4,offset:12,price:10900,old:14900,seats:5,style:'文化・購物・美食',clue:'金色寺廟、熱鬧市集和香濃的街頭美食。',hotel:'當地四星級或同等級',route:'大皇宮周邊／河畔／市集',theme:'city'},{id:8,place:'香港',en:'HONG KONG',country:'hk',agency:'示範旅行社 F',days:3,offset:4,price:8900,old:11900,seats:4,style:'城市・購物・美食',clue:'維港夜景、電車與茶餐廳。',hotel:'當地三星級或同等級',route:'維港／尖沙咀／中環',theme:'city'},
+<script src="config.js"></script><script>const baseData=[{id:1,place:'濟州島',en:'JEJU, KOREA',country:'kr',agency:'示範旅行社 A',days:5,offset:6,price:11900,old:15900,seats:6,style:'自然・海島・美食',clue:'火山島的海岸、橘子園，以及溫暖的韓式料理。',hotel:'當地三星級或同等級',route:'城山日出峰步道／海岸景觀／傳統市場',theme:'island'},{id:2,place:'福岡',en:'FUKUOKA, JAPAN',country:'jp',agency:'示範旅行社 B',days:4,offset:10,price:14900,old:18900,seats:4,style:'城市・文化・美食',clue:'拉麵、古老神社與繁華的河畔夜色。',hotel:'當地三星級或同等級',route:'太宰府散策／博多市區與牛腸鍋晚餐',theme:'city'},{id:3,place:'峴港',en:'DA NANG, VIETNAM',country:'vn',agency:'示範旅行社 C',days:5,offset:5,price:13900,old:17900,seats:3,style:'海島・文化・度假',clue:'海風吹拂金色沙灘，夜晚有古城的燈籠。',hotel:'當地四星級或同等級',route:'美溪沙灘／會安古城／山茶半島',theme:'island'},{id:4,place:'釜山',en:'BUSAN, KOREA',country:'kr',agency:'示範旅行社 D',days:5,offset:19,price:12900,old:17900,seats:8,style:'城市・美食・海岸',clue:'彩色山城、海邊列車和新鮮的海鮮。',hotel:'當地三星級或同等級',route:'甘川文化村・文創小店／海雲臺／札嘎其市場',theme:'coast'},{id:5,place:'沖繩',en:'OKINAWA, JAPAN',country:'jp',agency:'示範旅行社 A',days:4,offset:7,price:16900,old:21900,seats:2,style:'海島・自然・購物',clue:'湛藍海水、琉球文化和充滿陽光的街道。',hotel:'當地三星級或同等級',route:'國際通／美麗海水族館／海岸景點',theme:'island'},{id:6,place:'北海道',en:'HOKKAIDO, JAPAN',country:'jp',agency:'示範旅行社 E',days:5,offset:9,price:19900,old:24900,seats:5,style:'自然・溫泉・美食',clue:'白色雪景、溫泉，以及令人難忘的海鮮料理。',hotel:'當地三星級或同等級',route:'札幌／小樽玻璃工藝／溫泉體驗',theme:'snow'},{id:7,place:'曼谷',en:'BANGKOK, THAILAND',country:'th',agency:'示範旅行社 C',days:4,offset:12,price:10900,old:14900,seats:5,style:'文化・購物・美食',clue:'金色寺廟、熱鬧市集和香濃的街頭美食。',hotel:'當地四星級或同等級',route:'大皇宮周邊／河畔／市集',theme:'city'},{id:8,place:'香港',en:'HONG KONG',country:'hk',agency:'示範旅行社 F',days:3,offset:4,price:8900,old:11900,seats:4,style:'城市・購物・美食',clue:'維港夜景、電車與茶餐廳。',hotel:'當地三星級或同等級',route:'維港／尖沙咀／中環',theme:'city'},
 {id:9,place:'吉隆坡',en:'KUALA LUMPUR, MALAYSIA',country:'my',agency:'示範旅行社 C',days:6,offset:16,price:15900,old:19900,seats:6,style:'城市・美食・文化',clue:'熱帶城市、傳統市場與雙塔夜景。',hotel:'當地四星級或同等級',route:'雙子塔／黑風洞／市區／布城',theme:'city'},
 {id:10,place:'峇里島',en:'BALI, INDONESIA',country:'id',agency:'示範旅行社 E',days:7,offset:20,price:18900,old:24900,seats:6,style:'海島・自然・度假',clue:'熱帶稻田、海岸日落與傳統工藝。',hotel:'當地四星級或同等級',route:'烏布傳統工藝／梯田／海神廟／海岸',theme:'island'}];
 
@@ -53,7 +53,7 @@ const marketTours = [
  {
   id: 11, place: "東京", en: "TOKYO, JAPAN", country: "jp",
   title: "富士湖光與箱根湯旅", days: 5, offset: 25, seats: 7,
-  dropSeats: 2, solo: 2800, theme: "snow", style: "溫泉・湖景・城市", route: "忍野八海水鄉散步／箱根湖畔與溫泉時光／東京自由探索",
+  dropSeats: 2, solo: 2800, theme: "snow", style: "溫泉・湖景・城市", route: "忍野八海水鄉散步／箱根湖畔與溫泉時光／東京下北澤古著小店散步",
   old: 28700,
   provider: "易遊網刊登，易飛旅遊出團",
   url: "https://vacation.eztravel.com.tw/pkgfrn/introduction/VDR0000007986/TYOG05MM10627M_13845",
@@ -73,7 +73,7 @@ const marketTours = [
  {
   id: 13, place: "首爾", en: "SEOUL, KOREA", country: "kr",
   title: "城市水族館與韓式汗蒸", days: 5, offset: 13, seats: 7,
-  dropSeats: 2, solo: 1800, theme: "city", style: "城市・美食・購物", route: "水族館與韓式炸雞體驗／汗蒸幕與城市休憩／明洞街區散步",
+  dropSeats: 2, solo: 1800, theme: "city", style: "城市・美食・購物", route: "水族館與韓式炸雞體驗／汗蒸幕與城市休憩／首爾東廟二手市集與古著散策",
   old: 17900,
   provider: "Kompare 刊登，東南旅遊出團",
   url: "https://kompare.io/tw/tours/south-korea/seoul",
@@ -83,7 +83,7 @@ const marketTours = [
  {
   id: 14, place: "河內", en: "HANOI, VIETNAM", country: "vn",
   title: "北越石灰岩與河內街景", days: 5, offset: 24, seats: 9,
-  dropSeats: 3, solo: 2100, theme: "coast", style: "山水・古城・遊船", route: "河內舊街與還劍湖／下龍灣乘船看群島／寧平水上山景",
+  dropSeats: 3, solo: 2100, theme: "coast", style: "山水・古城・遊船", route: "河內舊街與還劍湖／下龍灣乘船看群島／寧平水上山景與越式海鮮火鍋",
   old: 24900,
   provider: "統一旅遊",
   url: "https://www.gtstour.com.tw/EW/GO/GroupDetail.asp?prodCd=HAN05VN270428A&sacctNo=04618569",
@@ -202,6 +202,7 @@ const revealedKeys = new Set(state.events
  .map(event=>event.offerKey || String(event.id)));
 state.seen=state.seen.filter(offerKey=>revealedKeys.has(offerKey)||revealedKeys.has(offerKey.split(':')[0]));
 const skippedOffers = new Set();
+let flexibleWishes = false;
 let searchPrefs={...defaults,budget:'25000'}, current='search', toastTimer, dialogContext=null, lastFocus=null;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
 function log(action,details={}){state.events.push({action,at:new Date().toISOString(),...details});save();recordAnalytics(action,details)}
@@ -262,7 +263,8 @@ function formFields(prefix) {
 }
 const wishesField = '<div class="field wish-field"><label for="box_wishes">旅遊願望（選填）</label>' +
  '<textarea id="box_wishes" maxlength="120" rows="2" aria-describedby="box_wishes_hint" placeholder="例如：想泡溫泉、逛文創、爬山，或找暖和的地方避寒"></textarea>' +
- '<p class="tiny" id="box_wishes_hint">可以寫多個願望。我們會在符合出發日期、預算、人數與天數的盲盒中，優先挑選最貼近的行程。</p></div>';
+ '<p class="tiny" id="box_wishes_hint">可以寫多個願望，用逗號或頓號分開。也可以寫「不想購物」。</p>' +
+ '<p class="notice hidden" id="wishPreview" role="status"></p></div>';
 
 function renderChoices(prefix,key,label,options,p) {
  const choice = ([value,name]) => {
@@ -286,7 +288,12 @@ function renderFields(prefix,p) {
   const choices=options.map(([value,name])=>'<option value="'+value+'" '+(p[key]===value?'selected':'')+'>'+name+'</option>');
   return '<div class="field"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+choices.join('')+'</select></div>';
  }).join('')+(prefix==='box'?wishesField:'');
- if (prefix==='box') $('box_wishes').value=p.wishes;
+ if (prefix==='box') {
+  const wishes=$('box_wishes');
+  wishes.value=p.wishes;
+  wishes.oninput=()=>previewWish(wishes.value);
+  previewWish(wishes.value);
+ }
  bindDepartureFields(prefix);
  for (const [key] of controls.filter(([name])=>multiKeys.includes(name))) {
   const items=[...$(prefix+'_'+key).querySelectorAll('input')];
@@ -349,47 +356,84 @@ function renderSearch(){let list=baseData.filter(t=>matches(t,searchPrefs,false)
 function switchTab(tab){current=tab;['search','box','profile','agency'].forEach(x=>$(x).classList.toggle('hidden',x!==tab));['hero','trust','tabs'].forEach(x=>$(x).classList.toggle('hidden',!['search','box'].includes(tab)));document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')});if(tab==='box')renderBox();if(tab==='profile')renderProfile();if(tab==='search')renderSearch();if(tab==='agency')renderAgency();window.scrollTo(0,0);log('navigate',{page:tab})}
 function quota(){let r=Math.max(0,3-state.used);$('quota').innerHTML=`<div class="quota-top"><div><div class="eyebrow">MYSTERY PASS · ${month}</div><b>本月剩餘開箱資格</b></div><strong>${r} / 3</strong></div><div class="passes">${[1,2,3].map(i=>`<span class="${i<=state.used?'used':''}">PASS 0${i} · ${i<=state.used?'已使用':'可使用'}</span>`).join('')}</div><p>成功揭曉扣一次；放棄不退，供應端報價失效則返還。每月重置，不累積。</p>`}
 function invalidate(reason,refund){let a=state.active;if(a&&a.revealed&&refund){state.used=Math.max(0,state.used-1);state.seen=state.seen.filter(k=>k!==a.key);log('pass_refund',{reason})}state.active=null;save()}
-function activeValid(){let a=state.active;if(!a)return false;let t=byId(a.id);if(!t||a.key!==key(t)||!matches(t,state.prefs,true)){invalidate('供應端報價或庫存變更',true);return false}if(Date.now()>=a.expires){invalidate('報價到期',false);log('offer_expired');return false}return true}
+function activeValid(){let a=state.active;if(!a)return false;let t=byId(a.id);if(!t||a.key!==key(t)||!matches(t,state.prefs,true)){invalidate('供應端報價或庫存變更',true);return false}if(!a.revealed&&!a.flexible&&!assessWishes(t,parseWishes(state.prefs.wishes)).exact){invalidate('重新確認旅遊願望',false);return false}if(Date.now()>=a.expires){invalidate('報價到期',false);log('offer_expired');return false}return true}
+// Curated keyword catalog. Tour IDs refer to the demo inventory and itinerary.
 const wishThemes = [
- {label:'溫泉', words:/溫泉|温泉|泡湯|泡汤|泡澡|onsen/i, tours:[6]},
- {label:'文創與工藝', words:/文創|文创|手作|工藝|工艺|藝術村|艺术村|藝文|艺文|設計市集|设计市集|玻璃工藝/, tours:[4,6,10]},
- {label:'爬山健行', words:/爬山|登山|健行|行山|走步道|徒步|hiking|trekking/i, tours:[1]},
- {label:'暖和避寒', words:/避寒|怕冷|暖和|溫暖|温暖|熱帶|热带|不想冷|不想太冷|不要太冷|不想太寒|怕寒/, tours:[3,7,9,10]},
+ {id:'vintage',label:'古著', words:/古著|古着|二手衣|復古穿搭|vintage/gi, tours:[11,13], line:'衣櫃的缺額，留給一件比你更有旅行故事的外套。'},
+ {id:'hotpot',label:'火鍋', words:/小火鍋|小火锅|火鍋|火锅|涮涮鍋|涮涮锅|牛腸鍋|牛肠锅|鍋物|hot\s?pot/gi, tours:[2,14], line:'行李可以少帶一件衣服，胃一定要多留一格。'},
+ {label:'溫泉', words:/溫泉|温泉|泡湯|泡汤|泡澡|onsen/i, tours:[6], line:'把待辦清單放岸上，自己先下水。'},
+ {label:'文創與工藝', words:/文創|文创|手作|工藝|工艺|藝術村|艺术村|藝文|艺文|設計市集|设计市集|玻璃工藝/, tours:[4,6,10], line:'本來只想逛一下，手提袋可能會有自己的行程。'},
+ {label:'爬山健行', words:/爬山|登山|健行|行山|走步道|徒步|hiking|trekking/i, tours:[1], line:'這次唯一鼓勵你往上捲的，是海拔。'},
+ {label:'暖和避寒', words:/避寒|怕冷|暖和|溫暖|温暖|熱帶|热带|不想冷|不想太冷|不要太冷|不想太寒|怕寒/, tours:[3,7,9,10], line:'厚外套今天休假，太陽來接班。'},
  {label:'海邊度假', words:/海邊|海边|海灘|海滩|沙灘|沙滩|看海|海景|海島|海岛|beach/i, tours:[1,3,4,5,10]},
  {label:'美食', words:/美食|料理|小吃|吃海鮮|吃海鲜|餐飲|夜市/, tours:[1,2,4,6,7,8,9]},
  {label:'逛街購物', words:/逛街|購物|购物|逛市集|逛市場|逛市场|shopping/i, tours:[1,5,7,8,9]},
  {label:'文化古蹟', words:/古蹟|古迹|古城|老街|寺廟|寺庙|神社|文化|歷史|历史/, tours:[2,3,4,7,9,10]},
  {label:'自然風景', words:/自然|風景|风景|看日出|看日落|看山|大自然|拍風景/, tours:[1,3,5,6,10]},
- {label:'雪景', words:/看雪|賞雪|赏雪|雪景|下雪|雪地/, tours:[6]},
+ {id:'snow',label:'冬季雪景機會', words:/看雪|賞雪|赏雪|雪景|下雪|雪地|有雪/, tours:[6], line:'雪人是否到班，要看天氣主管批准。'},
 ];
-function requestedThemes(wishes) {
- const phrases = wishes.normalize('NFKC').split(/[、，,。；;！？!?\n]+|但|可是|不過/);
- return wishThemes.filter(({label,words}) => phrases.some(phrase => {
-  const match = words.exec(phrase);
-  if (!match) return false;
-  if (label === '暖和避寒' && /^(?:不想|不要|怕)/.test(match[0])) return true;
-  return !/(?:不想|不要|不喜歡|不喜欢|不考慮|不考虑|避免)[^、，,。；;！？!?]{0,10}$/.test(phrase.slice(0,match.index));
- }));
+
+function parseWishes(wishes) {
+ const wanted=new Set(), avoided=new Set(), unknown=[];
+ const clauses=wishes.normalize('NFKC').split(/[、，,。；;！？!?\n]+|而且|以及|再加上|還想|也想|不過|可是|但/);
+ for (const clause of clauses) {
+  let leftover=clause.trim();
+  if (!leftover) continue;
+  const hits=[];
+  for (const theme of wishThemes) {
+   const pattern=new RegExp(theme.words.source,'gi');
+   for (const match of clause.matchAll(pattern)) hits.push({theme,match});
+  }
+  hits.sort((a,b)=>b.match[0].length-a.match[0].length);
+  const spans=[];
+  for (const {theme,match} of hits) {
+   const start=match.index, end=start+match[0].length;
+   if (spans.some(span=>start<span.end && end>span.start)) continue;
+   spans.push({start,end});
+   const warmth=theme.label==='暖和避寒' && /^(?:不想|不要|怕)/.test(match[0]);
+   const negated=/(?:不想|不要|不喜歡|不喜欢|避免|不考慮|不考虑|不希望)(?:去|有|看|逛|吃|做|再|玩|太|要|\s)*$/.test(clause.slice(0,start));
+   (negated&&!warmth?avoided:wanted).add(theme);
+  }
+  for (const {start,end} of spans.sort((a,b)=>b.start-a.start)) leftover=leftover.slice(0,start)+leftover.slice(end);
+  const remaining=leftover.replace(/我(?:們|们)?|非常|最好|很|想要|希望|不想|不要|不喜歡|不喜欢|避免|不考慮|不考虑|想|喜歡|喜欢|可以|要|能夠|能|會|也|去|逛|看|吃|泡|玩|有|做|找|的地方|的|和|跟|與|与|及|又|再|跟團|旅遊|旅行|一點|一下|一下子|之類|喔|啦|哦|吧/g,'').trim();
+  if (!spans.length || remaining.replace(/[\s\p{P}\p{S}]/gu,'')) unknown.push(clause.trim());
+ }
+ return {wanted:[...wanted].filter(theme=>!avoided.has(theme)),avoided:[...avoided],unknown};
 }
 function matchedThemes(tour,themes) {
- return themes.filter(theme => theme.tours.includes(tour.id) || tour.wishes?.includes(theme.label));
+ return themes.filter(theme=>{
+  if (theme.id==='snow' && ![11,0,1,2].includes(dAt(tour.offset).getMonth())) return false;
+  return theme.tours.includes(tour.id) || tour.wishes?.includes(theme.label);
+ });
+}
+function assessWishes(tour, wishes) {
+ const matched=matchedThemes(tour,wishes.wanted);
+ const excluded=matchedThemes(tour,wishes.avoided).length>0;
+ return {matched,excluded,exact:!excluded && !wishes.unknown.length && matched.length===wishes.wanted.length};
+}
+function previewWish(value) {
+ const el=$('wishPreview');
+ const {wanted,avoided,unknown}=parseWishes(value);
+ const labels=wanted.map(theme=>theme.label).join('、');
+ const skip=avoided.map(theme=>theme.label).join('、');
+ const understood=[labels?'收到 '+labels+'。':'',skip?'避開 '+skip+'。':''].join(' ');
+ el.textContent=[understood,wanted[0]?.line||'',unknown.length?'這段我還沒有讀懂：「'+unknown.join('、')+'」。可以換成具體活動，例如逛古著、泡溫泉。':''].filter(Boolean).join(' ');
+ el.classList.toggle('hidden',!value.trim());
 }
 function newOffer() {
  if (!state.sub || state.used >= 3) return;
- const themes = requestedThemes(state.prefs.wishes);
- const offers = baseData
-  .filter(tour => matches(tour,state.prefs,true) && !state.seen.includes(key(tour)) && !skippedOffers.has(key(tour)))
-  .map(tour => ({
-   tour,
-   wishScore: matchedThemes(tour,themes).length,
-   discount: (tour.price-inv(tour).price)/tour.price,
-  }));
- offers.sort((a,b) => b.wishScore-a.wishScore || b.discount-a.discount || a.tour.cutoff-b.tour.cutoff);
- const best = offers[0]?.tour;
+ const wishes=parseWishes(state.prefs.wishes);
+ const offers=baseData.filter(tour=>matches(tour,state.prefs,true) && !state.seen.includes(key(tour)) && !skippedOffers.has(key(tour)))
+  .map(tour=>({tour,...assessWishes(tour,wishes)}))
+  .filter(offer=>!offer.excluded && (offer.exact || flexibleWishes));
+ offers.sort((a,b)=>Number(b.exact)-Number(a.exact) || b.matched.length-a.matched.length ||
+  a.tour.cutoff-b.tour.cutoff || (b.tour.price-inv(b.tour).price)/b.tour.price-(a.tour.price-inv(a.tour).price)/a.tour.price);
+ const best=offers[0];
  if (!best) return;
- state.active = {id:best.id,key:key(best),revealed:false,expires:Math.min(Date.now()+2*3600000,dAt(best.cutoff+1).getTime())};
+ state.active={id:best.tour.id,key:key(best.tour),revealed:false,flexible:!best.exact,
+  expires:Math.min(Date.now()+2*3600000,dAt(best.tour.cutoff+1).getTime())};
  save();
- log('offer_matched');
+ log('offer_matched',{id:best.tour.id});
 }
 function fmtDeadline(ms){return new Date(ms).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}
 function boxUnavailable() {
@@ -405,24 +449,39 @@ function boxUnavailable() {
  if (!withSeats.length) return ['目前沒有足夠的同行席次','這段日期的盲盒最多有 '+Math.max(...durations.map(tour=>openSeats(tour,true)))+' 席可供同組旅客。可改選其他出發日或天數。'];
  const withinBudget=withSeats.filter(tour=>pp(tour,p,true)<=+p.budget);
  if (!withinBudget.length) return ['目前沒有符合預算的盲盒','依這組日期、天數和人數，最低模擬價為每人 '+money(Math.min(...withSeats.map(tour=>pp(tour,p,true))))+'。'];
- if (withinBudget.some(tour=>!state.seen.includes(key(tour)))) {
+ const wishes=parseWishes(p.wishes);
+ const unseen=withinBudget.filter(tour=>!state.seen.includes(key(tour)));
+ const acceptable=unseen.map(tour=>({tour,...assessWishes(tour,wishes)})).filter(offer=>!offer.excluded);
+ const selected=acceptable.filter(offer=>offer.exact||flexibleWishes);
+ if (unseen.length && !acceptable.length) return ['可用行程包含你想避開的活動','可以調整願望或其他條件，再重新媒合。'];
+ if (!selected.length && acceptable.length) {
+  const title=wishes.unknown.length?'有些願望需要說得更具體':'目前沒有完整符合願望的盲盒';
+  const detail=wishes.unknown.length?'可把願望改成具體活動，再重新媒合。':'可調整日期、預算或願望。這次還沒有扣開箱資格。';
+  return [title,detail,false,true];
+ }
+ if (selected.length) {
   return ['符合條件的新盲盒已略過','略過的盲盒可以重新查看，查看不扣開箱資格。',true];
  }
  return ['符合條件的盲盒已在本月開過','可調整出發日、天數或預算，查看其他未揭曉的行程。'];
 }
 function renderBox(){quota();$('subStatus').textContent=state.sub?'已登記需求':'尚未登記';$('subscribe').textContent=state.sub?'更新需求並重新媒合':'登記需求並接收盲盒';if(!state.sub){$('boxContent').innerHTML='<div class="boxhero"><div class="ticket"><div class="tickethead">PRIVATE MYSTERY DROP</div><div class="mystery">TPE → <span>???</span></div><div class="dash"></div><div class="clue">設定需求後，等待旅行社提供額外優惠席次。</div></div></div>';return}if(!activeValid())newOffer();quota();let a=state.active;if(!a){
- const [title,detail,canRetry]=boxUnavailable();
+ const [title,detail,canRetry,canRelax]=boxUnavailable();
  $('boxContent').innerHTML='<div class="empty"><strong>'+title+'</strong><p>'+detail+'</p>'+
-  (canRetry?'<button class="secondary" id="retrySkipped">重新查看略過的盲盒</button>':'')+'</div>';
+  (canRetry?'<button class="secondary" id="retrySkipped">重新查看略過的盲盒</button>':'')+
+  (canRelax?'<button class="secondary" id="relaxWishes">改看符合基本條件的盲盒</button>':'')+'</div>';
+ if(canRelax)$('relaxWishes').onclick=()=>{flexibleWishes=true;skippedOffers.clear();renderBox()};
  if(canRetry)$('retrySkipped').onclick=()=>{skippedOffers.clear();renderBox()};
  return;
 }let t=byId(a.id),p=state.prefs,discount=Math.floor(100*(t.price-inv(t).price)/t.price);
-const wished = matchedThemes(t,requestedThemes(p.wishes));
-const wishMessage = !p.wishes ? '' : wished.length
- ? '<p>已優先配對你的旅遊願望，開箱後可查看符合的項目。</p>'
- : '<p>目前沒有符合旅遊願望的可用行程。這個盲盒符合其他條件，可先略過或調整需求。</p>';
+const desires=parseWishes(p.wishes);
+const {matched:wished,exact}=assessWishes(t,desires);
+const labels=wished.map(theme=>theme.label).join('、');
+const wishMessage = !p.wishes ? '' : exact
+ ? '<p>'+ (labels?'這盒對上你的「'+labels+'」。':'這盒已避開你指定的活動。') +
+   (wished[0]?.line ? ' '+wished[0].line : '')+'</p>'
+ : '<p>這盒只符合部分願望或基本條件。'+(labels?'目前對上「'+labels+'」。':'')+'可免費略過。</p>';
 if(!a.revealed){$('boxContent').innerHTML=`<div class="notification"><div class="logo">M</div><div><small>站內模擬通知</small><h3>旅行社為你釋出專屬報價</h3><p>符合出發日期、預算及 ${p.people} 人出遊條件。</p>${wishMessage}</div></div><div class="boxhero"><div class="ticket"><div class="tickethead">STEP 2 / PRIVATE OFFER <span>LIMITED</span></div><div class="mystery">TPE → <span>???</span></div><div class="tripmeta"><b>${t.days}天${t.days-1}夜</b> · ${dateStr(t.offset)} 出發</div><div class="dash"></div><div class="clue">神秘線索</div><strong>${t.style}</strong><div class="compare"><div><small>公開價均價</small><strong>${money(pp(t,p,false))}</strong></div><div><small>模擬盲盒均價</small><strong>${money(pp(t,p,true))}</strong></div></div><p class="tiny">${p.people} 人總團費 ${money(total(t,p,true))} · 較公開雙人房基準價省 ${discount}%</p><p class="tiny">報價有效至 ${fmtDeadline(a.expires)}（模擬）</p></div><button id="reveal" class="primary" ${state.used>=3?'disabled':''}>免費開箱（使用 1 次資格）</button><p class="tiny">揭曉不等於報名，不須付款。放棄後本次資格不退還。</p><button id="skip" class="secondary" style="margin-top:8px">略過這一盒</button></div>`;$('reveal').onclick=()=>{if(!activeValid()||state.used>=3){renderBox();return}state.used++;state.active.revealed=true;state.seen.push(a.key);log('reveal',{id:t.id,offerKey:a.key,people:p.people,remaining:3-state.used});renderBox();toast('已揭曉，使用一次開箱資格')};$('skip').onclick=()=>{skippedOffers.add(a.key);invalidate('跳過',false);log('skip');renderBox()};return}
-$('boxContent').innerHTML=`<div class="head"><div><div class="step-label">STEP 3 / REVEALED</div><h2>開箱成功：${t.place}</h2><p>你取得旅行社指定席次的額外優惠。</p></div></div><article class="trip drop-reveal">${art(t)}<div class="tripbody"><div class="tripmeta"><span class="badge2">盲盒專屬</span> ${t.agency} · ${openSeats(t,true)} 席尚未保留</div><h3>${tourTitle(t)}</h3><p>${dateStr(t.offset)} 出發｜${t.style}</p>${wished.length ? `<p class="notice"><strong>符合的旅遊願望</strong> ${wished.map(theme => theme.label).join("、")}</p>` : p.wishes ? '<p class="tiny">本次行程符合基本條件，暫無符合的旅遊願望。</p>' : ''}<div class="compare"><div><small>模擬即期均價</small><strong>${money(pp(t,p,false))}</strong></div><div><small>模擬盲盒均價</small><strong>${money(pp(t,p,true))}</strong></div></div><div class="save">${p.people} 人共省 ${money(total(t,p,false)-total(t,p,true))}</div><div class="offer"><div><small>${p.people} 人總團費</small><strong>${money(total(t,p,true))}</strong></div><div class="right"><span>模擬報價剩餘</span><strong id="timer" style="display:block;font-variant-numeric:tabular-nums">--:--:--</strong></div></div><p class="tiny">報價到期 ${fmtDeadline(a.expires)}。尚未保留席次；旅行社須再次確認。此為兩小時期限示範，不代表真實業者條件。</p><button class="primary" id="offerDetail">查看行程、費用與報名條件</button><button class="secondary" id="decline" style="margin-top:8px">放棄本次優惠</button></div></article>`;$('offerDetail').onclick=()=>showDetail(t,true);$('decline').onclick=()=>{invalidate('使用者放棄',false);log('decline',{id:t.id});renderBox();toast('已放棄，開箱資格不退還')};updateTimer()}
+$('boxContent').innerHTML=`<div class="head"><div><div class="step-label">STEP 3 / REVEALED</div><h2>開箱成功：${t.place}</h2><p>你取得旅行社指定席次的額外優惠。</p></div></div><article class="trip drop-reveal">${art(t)}<div class="tripbody"><div class="tripmeta"><span class="badge2">盲盒專屬</span> ${t.agency} · ${openSeats(t,true)} 席尚未保留</div><h3>${tourTitle(t)}</h3><p>${dateStr(t.offset)} 出發｜${t.style}</p>${wished.length ? `<p class="notice"><strong>符合的旅遊願望</strong> ${wished.map(theme => theme.label).join("、")}</p>` : p.wishes && !exact ? '<p class="tiny">本次行程符合基本條件，暫無符合的旅遊願望。</p>' : ''}<div class="compare"><div><small>模擬即期均價</small><strong>${money(pp(t,p,false))}</strong></div><div><small>模擬盲盒均價</small><strong>${money(pp(t,p,true))}</strong></div></div><div class="save">${p.people} 人共省 ${money(total(t,p,false)-total(t,p,true))}</div><div class="offer"><div><small>${p.people} 人總團費</small><strong>${money(total(t,p,true))}</strong></div><div class="right"><span>模擬報價剩餘</span><strong id="timer" style="display:block;font-variant-numeric:tabular-nums">--:--:--</strong></div></div><p class="tiny">報價到期 ${fmtDeadline(a.expires)}。尚未保留席次；旅行社須再次確認。此為兩小時期限示範，不代表真實業者條件。</p><button class="primary" id="offerDetail">查看行程、費用與報名條件</button><button class="secondary" id="decline" style="margin-top:8px">放棄本次優惠</button></div></article>`;$('offerDetail').onclick=()=>showDetail(t,true);$('decline').onclick=()=>{invalidate('使用者放棄',false);log('decline',{id:t.id});renderBox();toast('已放棄，開箱資格不退還')};updateTimer()}
 function updateTimer(){let el=$('timer');if(!el||!state.active)return;let n=Math.max(0,Math.ceil((state.active.expires-Date.now())/1000));el.textContent=[Math.floor(n/3600),Math.floor(n%3600/60),n%60].map(x=>String(x).padStart(2,'0')).join(':');if(!n){if(dialogContext?.blind)closeDialog();renderBox();toast('此報價已到期')}}
 function showDetail(t,blind){let p={...(blind?state.prefs:searchPrefs)};if(blind&&(!activeValid()||!state.active?.revealed)){renderBox();return}dialogContext={blind,id:t.id};lastFocus=document.activeElement;$('dialogTitle').textContent=t.title?tourTitle(t):t.place+'・'+t.days+'日精選團';let sites=t.route.split('／'),itinerary=Array.from({length:t.days},(_,i)=>i===0?'桃園出發・抵達目的地・入住住宿':i===t.days-1?'退房・機場接送・返回桃園':sites[(i-1)%sites.length]+'・團體交通及餐食（示意）');$('dialogBody').innerHTML=`<div class="detailhead">${art(t)}</div><div style="margin-top:13px"><div class="tripmeta">${t.agency} · 已成團（模擬） · ${blind?'盲盒指定席次':'公開即期席次'}</div><div class="price">${money(total(t,p,blind))}<small> / ${p.people} 人總計</small></div><div class="save">每人平均約 ${money(pp(t,p,blind))}${blind?'・相較公開價共省 '+money(total(t,p,false)-total(t,p,true)):''}</div></div><div class="details">${[['出發／返台',dateStr(t.offset)+' 至 '+dateStr(t.offset+t.days-1)],['最後報名日',dateStr(t.cutoff)+'（模擬）'],['航班','桃園往返，航班時間及航空公司待確認'],['住宿',t.hotel+'（示意）'],['團費基準',money(blind?inv(t).price:t.price)+'／人'],['單人房差',+p.people%2?money(t.solo)+'（已計入總額）':'無（雙人房配置）'],['團費包含','來回機票、住宿、團體交通、領隊、模擬必要費用及行程餐食'],['不包含','個人購物；本模擬不安排自費活動'],['購物站','本模擬設定無強制購物站'],['可售席次',openSeats(t,blind)+' 席，未保留'],['取消退款','須由旅行社提供實際契約，本站不收款']].map(([a,b])=>`<div><span>${a}</span><span>${b}</span></div>`).join('')}</div>${marketReference(t)}<h3>逐日行程（示意）</h3>${itinerary.map((s,i)=>`<div class="step-card"><b>DAY ${i+1}</b>　${s}</div>`).join('')}<div class="notice"><strong>這不是正式商品或訂位。</strong><br>所有費用與行程均為模擬；實際旅遊商品須由旅行社完整確認航班、住宿、費用、報名期限與旅遊契約，才可付款。</div><button class="primary" id="interest">有興趣，請旅行社確認（模擬）</button>`;$('dialog').classList.remove('hidden');document.body.style.overflow='hidden';$('close').focus();log('view_detail',{id:t.id,channel:blind?'drop':'search'});$('interest').onclick=()=>{if(blind&&(!activeValid()||state.active?.id!==t.id)||!matches(t,p,blind)){closeDialog();toast('條件或報價已變動，請重新媒合');if(blind)renderBox();return}state.history.unshift({id:t.id,place:t.place,total:total(t,p,blind),n:p.people,type:blind?'盲盒':'即期搜尋',at:new Date().toLocaleString('zh-TW')});log('interest',{id:t.id,channel:blind?'drop':'search',people:p.people});if(blind)invalidate('已登記意願',false);save();closeDialog();if(blind)renderBox();toast('已記錄報名意願（模擬）；未訂位、未付款')}}
 function closeDialog(){$('dialog').classList.add('hidden');document.body.style.overflow='';dialogContext=null;if(lastFocus?.isConnected)lastFocus.focus()}
@@ -559,7 +618,7 @@ function renderAgency(){refreshAnalytics();let old=$('agencyTrip').value;$('agen
 function fillAgency(){let t=byId(+$('agencyTrip').value);$('agencySeats').max=t.seats;$('agencySeats').value=inv(t).seats;$('agencyPrice').max=Math.floor(t.price*.9);$('agencyPrice').value=inv(t).price;$('agencyInfo').textContent=`公開團費 ${money(t.price)}／人；總可售 ${t.seats} 席；盲盒價上限 ${money(Math.floor(t.price*.9))}；最後報名 ${dateStr(t.cutoff)}。`; $('agencyError').textContent=''}
 $('publish').onclick=()=>{let t=byId(+$('agencyTrip').value),s=Number($('agencySeats').value),p=Number($('agencyPrice').value);if($('agencySeats').value===''||$('agencyPrice').value===''||!Number.isInteger(s)||s<0||s>t.seats||!Number.isInteger(p)||p<=0||p>Math.floor(t.price*.9)){$('agencyError').textContent='請輸入有效席次與至少 10% 額外折扣的價格。';return}let old=inv(t);if(old.seats===s&&old.price===p){toast('報價沒有變更');return}state.inventory[t.id]={seats:s,price:p,version:old.version+1};if(state.active?.id===t.id)invalidate('旅行社更新報價',true);log('agency_publish',{id:t.id,seats:s,price:p});renderAgency();toast('已更新本機庫存，消費端可重新媒合')};$('agencyTrip').onchange=fillAgency;
 $('searchBtn').onclick=()=>{let p=read('search');if(!valid(p))return;searchPrefs=p;renderSearch();log('search',{conditions:p,count:baseData.filter(t=>matches(t,p,false)).length});$('resultCount').scrollIntoView({behavior:'smooth',block:'center'})};$('sort').onchange=renderSearch;
-$('subscribe').onclick=()=>{let p=read('box');if(!valid(p,true))return;let a=state.active;let changed=JSON.stringify(p)!==JSON.stringify(state.prefs);if(changed&&a?.revealed){let t=byId(a.id);if(!matches(t,p,true)){if(!confirm('新條件不符合目前已揭曉的商品，更新將放棄原報價（已使用資格不退）。是否繼續？'))return;invalidate('使用者修改條件',false)}}else if(changed&&a&&!a.revealed){state.active=null}if(changed)skippedOffers.clear();state.prefs=p;state.sub=true;const {wishes,...conditions}=p;log('save_wish',{conditions});renderBox();toast('已更新旅遊需求，重新確認可售席次');$('boxContent').scrollIntoView({behavior:'smooth',block:'start'})};
+$('subscribe').onclick=()=>{let p=read('box');if(!valid(p,true))return;let a=state.active;let changed=JSON.stringify(p)!==JSON.stringify(state.prefs);if(changed&&a?.revealed){let t=byId(a.id);if(!matches(t,p,true)){if(!confirm('新條件不符合目前已揭曉的商品，更新將放棄原報價（已使用資格不退）。是否繼續？'))return;invalidate('使用者修改條件',false)}}else if((changed||a?.flexible)&&a&&!a.revealed){state.active=null}if(changed)skippedOffers.clear();flexibleWishes=false;state.prefs=p;state.sub=true;const {wishes,...conditions}=p;log('save_wish',{conditions});renderBox();toast('已更新旅遊需求，重新確認可售席次');$('boxContent').scrollIntoView({behavior:'smooth',block:'start'})};
 function saveSearchTrack(p) {
  if (!valid(p)) return;
  const last = trackSnapshot(p);
