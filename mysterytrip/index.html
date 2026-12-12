@@ -263,7 +263,7 @@ function formFields(prefix) {
 }
 const wishesField = '<div class="field wish-field"><label for="box_wishes">旅遊願望（選填）</label>' +
  '<textarea id="box_wishes" maxlength="120" rows="2" aria-describedby="box_wishes_hint" placeholder="例如：想泡溫泉、逛文創、爬山，或找暖和的地方避寒"></textarea>' +
- '<p class="tiny" id="box_wishes_hint">可以寫多個願望，用逗號或頓號分開。也可以寫「不想購物」。</p>' +
+ '<p class="tiny" id="box_wishes_hint">可以寫多個願望，用逗號或頓號分開。也可以寫「不想去越南」或「不想購物」。</p>' +
  '<p class="notice hidden" id="wishPreview" role="status"></p></div>';
 
 function renderChoices(prefix,key,label,options,p) {
@@ -356,7 +356,7 @@ function renderSearch(){let list=baseData.filter(t=>matches(t,searchPrefs,false)
 function switchTab(tab){current=tab;['search','box','profile','agency'].forEach(x=>$(x).classList.toggle('hidden',x!==tab));['hero','trust','tabs'].forEach(x=>$(x).classList.toggle('hidden',!['search','box'].includes(tab)));document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')});if(tab==='box')renderBox();if(tab==='profile')renderProfile();if(tab==='search')renderSearch();if(tab==='agency')renderAgency();window.scrollTo(0,0);log('navigate',{page:tab})}
 function quota(){let r=Math.max(0,3-state.used);$('quota').innerHTML=`<div class="quota-top"><div><div class="eyebrow">MYSTERY PASS · ${month}</div><b>本月剩餘開箱資格</b></div><strong>${r} / 3</strong></div><div class="passes">${[1,2,3].map(i=>`<span class="${i<=state.used?'used':''}">PASS 0${i} · ${i<=state.used?'已使用':'可使用'}</span>`).join('')}</div><p>成功揭曉扣一次；放棄不退，供應端報價失效則返還。每月重置，不累積。</p>`}
 function invalidate(reason,refund){let a=state.active;if(a&&a.revealed&&refund){state.used=Math.max(0,state.used-1);state.seen=state.seen.filter(k=>k!==a.key);log('pass_refund',{reason})}state.active=null;save()}
-function activeValid(){let a=state.active;if(!a)return false;let t=byId(a.id);if(!t||a.key!==key(t)||!matches(t,state.prefs,true)){invalidate('供應端報價或庫存變更',true);return false}if(!a.revealed&&!a.flexible&&!assessWishes(t,parseWishes(state.prefs.wishes)).exact){invalidate('重新確認旅遊願望',false);return false}if(Date.now()>=a.expires){invalidate('報價到期',false);log('offer_expired');return false}return true}
+function activeValid(){let a=state.active;if(!a)return false;let t=byId(a.id);if(!t||a.key!==key(t)||!matches(t,state.prefs,true)){invalidate('供應端報價或庫存變更',true);return false}if(!a.revealed){const wish=assessWishes(t,parseWishes(state.prefs.wishes));if(wish.excluded||(!a.flexible&&!wish.exact)){invalidate('重新確認旅遊願望',false);return false}}if(Date.now()>=a.expires){invalidate('報價到期',false);log('offer_expired');return false}return true}
 // Curated keyword catalog. Tour IDs refer to the demo inventory and itinerary.
 const wishThemes = [
  {id:'vintage',label:'古著', words:/古著|古着|二手衣|復古穿搭|vintage/gi, tours:[11,13], line:'衣櫃的缺額，留給一件比你更有旅行故事的外套。'},
@@ -373,6 +373,16 @@ const wishThemes = [
  {id:'snow',label:'冬季雪景機會', words:/看雪|賞雪|赏雪|雪景|下雪|雪地|有雪/, tours:[6], line:'雪人是否到班，要看天氣主管批准。'},
 ];
 
+const countryWishAliases = {
+ jp:'日本|Japan', kr:'韓國|韩国|南韓|南韩|South Korea', vn:'越南(?!菜|料理|美食|餐)|Vietnam',
+ th:'泰國|泰国|Thailand', hk:'香港|Hong Kong', mo:'澳門|澳门|Macau',
+ sg:'新加坡|Singapore', my:'馬來西亞|马来西亚|Malaysia', ph:'菲律賓|菲律宾|Philippines',
+ id:'印尼|印度尼西亞|印度尼西亚|Indonesia',
+};
+const destinationWishes = [
+ ...countries.map(([country,label])=>({label,words:new RegExp(countryWishAliases[country]),country})),
+ ...baseData.map(tour=>({label:tour.place,words:new RegExp(tour.place.split('・').join('|')),tours:[tour.id],destination:true})),
+];
 function parseWishes(wishes) {
  const wanted=new Set(), avoided=new Set(), unknown=[];
  const clauses=wishes.normalize('NFKC').split(/[、，,。；;！？!?\n]+|而且|以及|再加上|還想|也想|不過|可是|但/);
@@ -380,7 +390,7 @@ function parseWishes(wishes) {
   let leftover=clause.trim();
   if (!leftover) continue;
   const hits=[];
-  for (const theme of wishThemes) {
+  for (const theme of [...wishThemes,...destinationWishes]) {
    const pattern=new RegExp(theme.words.source,'gi');
    for (const match of clause.matchAll(pattern)) hits.push({theme,match});
   }
@@ -389,13 +399,14 @@ function parseWishes(wishes) {
   for (const {theme,match} of hits) {
    const start=match.index, end=start+match[0].length;
    if (spans.some(span=>start<span.end && end>span.start)) continue;
-   spans.push({start,end});
    const warmth=theme.label==='暖和避寒' && /^(?:不想|不要|怕)/.test(match[0]);
-   const negated=/(?:不想|不要|不喜歡|不喜欢|避免|不考慮|不考虑|不希望)(?:去|有|看|逛|吃|做|再|玩|太|要|\s)*$/.test(clause.slice(0,start));
+   const negated=/(?:不想|不要|不去|不喜歡|不喜欢|避免|避開|避开|排除|不考慮|不考虑|不希望)(?:安排|飛|飞|到|前往|去|有|看|逛|吃|做|再|玩|太|要|\s)*$/.test(clause.slice(0,start));
+   if ((theme.country || theme.destination) && !negated) continue;
+   spans.push({start,end});
    (negated&&!warmth?avoided:wanted).add(theme);
   }
   for (const {start,end} of spans.sort((a,b)=>b.start-a.start)) leftover=leftover.slice(0,start)+leftover.slice(end);
-  const remaining=leftover.replace(/我(?:們|们)?|非常|最好|很|想要|希望|不想|不要|不喜歡|不喜欢|避免|不考慮|不考虑|想|喜歡|喜欢|可以|要|能夠|能|會|也|去|逛|看|吃|泡|玩|有|做|找|的地方|的|和|跟|與|与|及|又|再|跟團|旅遊|旅行|一點|一下|一下子|之類|喔|啦|哦|吧/g,'').trim();
+  const remaining=leftover.replace(/我(?:們|们)?|非常|最好|很|想要|希望|不想|不要|不喜歡|不喜欢|不希望|避免|避開|避开|排除|不考慮|不考虑|不去|前往|安排|飛|飞|到|想|喜歡|喜欢|可以|要|能夠|能|會|也|去|逛|看|吃|泡|玩|有|做|找|的地方|的|和|跟|與|与|及|又|再|跟團|旅遊|旅行|一點|一下|一下子|之類|喔|啦|哦|吧/g,'').trim();
   if (!spans.length || remaining.replace(/[\s\p{P}\p{S}]/gu,'')) unknown.push(clause.trim());
  }
  return {wanted:[...wanted].filter(theme=>!avoided.has(theme)),avoided:[...avoided],unknown};
@@ -403,7 +414,7 @@ function parseWishes(wishes) {
 function matchedThemes(tour,themes) {
  return themes.filter(theme=>{
   if (theme.id==='snow' && ![11,0,1,2].includes(dAt(tour.offset).getMonth())) return false;
-  return theme.tours.includes(tour.id) || tour.wishes?.includes(theme.label);
+  return theme.country ? tour.country===theme.country : theme.tours.includes(tour.id) || tour.wishes?.includes(theme.label);
  });
 }
 function assessWishes(tour, wishes) {
@@ -453,7 +464,7 @@ function boxUnavailable() {
  const unseen=withinBudget.filter(tour=>!state.seen.includes(key(tour)));
  const acceptable=unseen.map(tour=>({tour,...assessWishes(tour,wishes)})).filter(offer=>!offer.excluded);
  const selected=acceptable.filter(offer=>offer.exact||flexibleWishes);
- if (unseen.length && !acceptable.length) return ['可用行程包含你想避開的活動','可以調整願望或其他條件，再重新媒合。'];
+ if (unseen.length && !acceptable.length) return ['可用行程包含你想避開的地點或活動','可以調整願望或其他條件，再重新媒合。'];
  if (!selected.length && acceptable.length) {
   const title=wishes.unknown.length?'有些願望需要說得更具體':'目前沒有完整符合願望的盲盒';
   const detail=wishes.unknown.length?'可把願望改成具體活動，再重新媒合。':'可調整日期、預算或願望。這次還沒有扣開箱資格。';
@@ -477,7 +488,7 @@ const desires=parseWishes(p.wishes);
 const {matched:wished,exact}=assessWishes(t,desires);
 const labels=wished.map(theme=>theme.label).join('、');
 const wishMessage = !p.wishes ? '' : exact
- ? '<p>'+ (labels?'這盒對上你的「'+labels+'」。':'這盒已避開你指定的活動。') +
+ ? '<p>'+ (labels?'這盒對上你的「'+labels+'」。':'這盒已避開你指定的地點或活動。') +
    (wished[0]?.line ? ' '+wished[0].line : '')+'</p>'
  : '<p>這盒只符合部分願望或基本條件。'+(labels?'目前對上「'+labels+'」。':'')+'可免費略過。</p>';
 if(!a.revealed){$('boxContent').innerHTML=`<div class="notification"><div class="logo">M</div><div><small>站內模擬通知</small><h3>旅行社為你釋出專屬報價</h3><p>符合出發日期、預算及 ${p.people} 人出遊條件。</p>${wishMessage}</div></div><div class="boxhero"><div class="ticket"><div class="tickethead">STEP 2 / PRIVATE OFFER <span>LIMITED</span></div><div class="mystery">TPE → <span>???</span></div><div class="tripmeta"><b>${t.days}天${t.days-1}夜</b> · ${dateStr(t.offset)} 出發</div><div class="dash"></div><div class="clue">神秘線索</div><strong>${t.style}</strong><div class="compare"><div><small>公開價均價</small><strong>${money(pp(t,p,false))}</strong></div><div><small>模擬盲盒均價</small><strong>${money(pp(t,p,true))}</strong></div></div><p class="tiny">${p.people} 人總團費 ${money(total(t,p,true))} · 較公開雙人房基準價省 ${discount}%</p><p class="tiny">報價有效至 ${fmtDeadline(a.expires)}（模擬）</p></div><button id="reveal" class="primary" ${state.used>=3?'disabled':''}>免費開箱（使用 1 次資格）</button><p class="tiny">揭曉不等於報名，不須付款。放棄後本次資格不退還。</p><button id="skip" class="secondary" style="margin-top:8px">略過這一盒</button></div>`;$('reveal').onclick=()=>{if(!activeValid()||state.used>=3){renderBox();return}state.used++;state.active.revealed=true;state.seen.push(a.key);log('reveal',{id:t.id,offerKey:a.key,people:p.people,remaining:3-state.used});renderBox();toast('已揭曉，使用一次開箱資格')};$('skip').onclick=()=>{skippedOffers.add(a.key);invalidate('跳過',false);log('skip');renderBox()};return}
@@ -618,7 +629,7 @@ function renderAgency(){refreshAnalytics();let old=$('agencyTrip').value;$('agen
 function fillAgency(){let t=byId(+$('agencyTrip').value);$('agencySeats').max=t.seats;$('agencySeats').value=inv(t).seats;$('agencyPrice').max=Math.floor(t.price*.9);$('agencyPrice').value=inv(t).price;$('agencyInfo').textContent=`公開團費 ${money(t.price)}／人；總可售 ${t.seats} 席；盲盒價上限 ${money(Math.floor(t.price*.9))}；最後報名 ${dateStr(t.cutoff)}。`; $('agencyError').textContent=''}
 $('publish').onclick=()=>{let t=byId(+$('agencyTrip').value),s=Number($('agencySeats').value),p=Number($('agencyPrice').value);if($('agencySeats').value===''||$('agencyPrice').value===''||!Number.isInteger(s)||s<0||s>t.seats||!Number.isInteger(p)||p<=0||p>Math.floor(t.price*.9)){$('agencyError').textContent='請輸入有效席次與至少 10% 額外折扣的價格。';return}let old=inv(t);if(old.seats===s&&old.price===p){toast('報價沒有變更');return}state.inventory[t.id]={seats:s,price:p,version:old.version+1};if(state.active?.id===t.id)invalidate('旅行社更新報價',true);log('agency_publish',{id:t.id,seats:s,price:p});renderAgency();toast('已更新本機庫存，消費端可重新媒合')};$('agencyTrip').onchange=fillAgency;
 $('searchBtn').onclick=()=>{let p=read('search');if(!valid(p))return;searchPrefs=p;renderSearch();log('search',{conditions:p,count:baseData.filter(t=>matches(t,p,false)).length});$('resultCount').scrollIntoView({behavior:'smooth',block:'center'})};$('sort').onchange=renderSearch;
-$('subscribe').onclick=()=>{let p=read('box');if(!valid(p,true))return;let a=state.active;let changed=JSON.stringify(p)!==JSON.stringify(state.prefs);if(changed&&a?.revealed){let t=byId(a.id);if(!matches(t,p,true)){if(!confirm('新條件不符合目前已揭曉的商品，更新將放棄原報價（已使用資格不退）。是否繼續？'))return;invalidate('使用者修改條件',false)}}else if((changed||a?.flexible)&&a&&!a.revealed){state.active=null}if(changed)skippedOffers.clear();flexibleWishes=false;state.prefs=p;state.sub=true;const {wishes,...conditions}=p;log('save_wish',{conditions});renderBox();toast('已更新旅遊需求，重新確認可售席次');$('boxContent').scrollIntoView({behavior:'smooth',block:'start'})};
+$('subscribe').onclick=()=>{let p=read('box');if(!valid(p,true))return;let a=state.active;let changed=JSON.stringify(p)!==JSON.stringify(state.prefs);if(changed&&a?.revealed){let t=byId(a.id);if(!matches(t,p,true)||assessWishes(t,parseWishes(p.wishes)).excluded){if(!confirm('新條件不符合目前已揭曉的商品，更新將放棄原報價（已使用資格不退）。是否繼續？'))return;invalidate('使用者修改條件',false)}}else if((changed||a?.flexible)&&a&&!a.revealed){state.active=null}if(changed)skippedOffers.clear();flexibleWishes=false;state.prefs=p;state.sub=true;const {wishes,...conditions}=p;log('save_wish',{conditions});renderBox();toast('已更新旅遊需求，重新確認可售席次');$('boxContent').scrollIntoView({behavior:'smooth',block:'start'})};
 function saveSearchTrack(p) {
  if (!valid(p)) return;
  const last = trackSnapshot(p);
